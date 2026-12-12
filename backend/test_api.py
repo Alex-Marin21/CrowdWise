@@ -1,5 +1,7 @@
 """Run from the repo root: python -m pytest backend"""
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import pytest
@@ -14,8 +16,7 @@ SHARED = replay.ROOT / "shared"
 
 def freeze(monkeypatch, iso):
     monkeypatch.setattr(replay.clock, "now", lambda: datetime.fromisoformat(iso))
-    monkeypatch.setattr(crowd, "_cache", None)
-    monkeypatch.setattr(crowd, "_rain_cache", None)
+    monkeypatch.setattr(crowd, "_cache", {})
 
 
 def real_future(zone_id, history, minutes_ahead):
@@ -29,7 +30,9 @@ def test_state_matches_shared_mock(monkeypatch, minutes):
     freeze(monkeypatch, "2026-07-17T23:00:00")
     monkeypatch.setattr(crowd, "predict", real_future)
     expected = json.loads((SHARED / f"mock_state_{minutes}.json").read_text())
-    assert client.get(f"/api/state?minutes_ahead={minutes}").json() == expected
+    body = client.get(f"/api/state?minutes_ahead={minutes}").json()
+    assert body.pop("raining") is False  # not in the contract yet
+    assert body == expected
 
 
 def test_predict_gets_last_60_minutes(monkeypatch):
@@ -152,7 +155,8 @@ def test_rain_moves_people_and_adds_an_alert(monkeypatch):
 def test_broken_weather_falls_back_to_predict(monkeypatch):
     freeze(monkeypatch, "2026-07-17T23:30:00")
     monkeypatch.setattr(crowd, "predict_with_rain", lambda z, h, m, r: 1 / 0)
-    assert client.get("/api/state?minutes_ahead=30" + RAIN).json() == client.get("/api/state?minutes_ahead=30").json()
+    wet, dry = (client.get("/api/state?minutes_ahead=30" + r).json() for r in (RAIN, ""))
+    assert wet["zones"] == dry["zones"]
 
 
 @pytest.mark.parametrize("minutes", [0, 30])
@@ -171,3 +175,40 @@ def test_evacuation_for_every_incident_zone(monkeypatch):
     for zone in [None, *crowd.ZONE_IDS]:
         r = client.get("/api/evacuation", params={"incident_zone": zone} if zone else {})
         assert (r.status_code, r.json()["incident_zone"]) == (200, zone)
+
+
+@pytest.mark.parametrize("now, minutes, raining", [
+    ("2026-07-21T18:45:00", 0, False), ("2026-07-21T18:45:00", 15, True), ("2026-07-21T18:45:00", 60, True),
+    ("2026-07-21T20:00:00", 0, True), ("2026-07-21T21:20:00", 0, True), ("2026-07-21T21:20:00", 30, False),
+    ("2026-07-17T23:00:00", 30, False), ("2026-07-22T01:00:00", 0, False),
+])
+def test_it_rains_when_the_data_says_so(monkeypatch, now, minutes, raining):
+    freeze(monkeypatch, now)
+    assert client.get(f"/api/state?minutes_ahead={minutes}").json()["raining"] is raining
+
+
+def test_predictions_know_about_the_rain_in_the_data(monkeypatch):
+    freeze(monkeypatch, "2026-07-21T18:45:00")
+    body = client.get("/api/state?minutes_ahead=30").json()
+    counts = {z["id"]: z["count"] for z in body["zones"]}
+    dry = crowd.predict_all(replay.clock.now())[30]
+    assert counts["planet_park"] < dry["planet_park"] and counts["food_court"] > dry["food_court"]
+
+
+def test_only_one_request_computes_the_predictions(monkeypatch):
+    now = datetime(2026, 7, 17, 23)
+    calls = []
+
+    def slow(now, rain=None):
+        calls.append(rain)
+        time.sleep(0.2)
+        return len(calls)
+
+    monkeypatch.setattr(crowd, "_cache", {})
+    monkeypatch.setattr(crowd, "predict_all", slow)
+    ask = lambda _: crowd.predictions(now)
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(ask, range(8))) == [1] * 8  # nothing yet: all wait for the same result
+        crowd._cache[None] = (time.monotonic() - crowd.PREDICTION_TTL - 1, "old")
+        assert sorted(map(str, pool.map(ask, range(8)))) == ["2"] + ["old"] * 7
+    assert len(calls) == 2

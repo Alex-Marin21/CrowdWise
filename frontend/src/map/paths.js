@@ -113,7 +113,7 @@ export function endAtStand(line, stand, zoneById) {
     const i = line.findIndex((p) => p[0] === square.x && p[1] === square.y)
     if (i >= 0) return [...line.slice(0, i + 1), target, ...rest]
   }
-  
+
   // 1) closest point on the route line itself
   let best = { dist: Infinity, i: 0, p: line[0] }
   for (let i = 1; i < line.length; i++) {
@@ -204,4 +204,60 @@ export const startWalk = (line) => ({ line, walked: 0, heading: headingAt(line, 
 export function stepWalk(w, dt, moving) {
   if (moving) w.walked = Math.min(lineLength(w.line), w.walked + WALK_SPEED * dt)
   w.heading += shortAngle(headingAt(w.line, w.walked) - w.heading) * (1 - Math.exp(-dt / TURN_SECONDS))
+}
+
+// ---------------------------------------------------------------- fountains
+// Zones whose point is a fountain / monument you walk AROUND, not through (radius in px).
+export const FOUNTAINS = { nibiru_square: 54 }
+
+/**
+ * Bends the route line around the fountains: where the line goes through a fountain
+ * center, walk on a small circle around it (shortest side) instead.
+ */
+export function aroundFountains(line, zoneById) {
+  if (!line || line.length < 2 || !zoneById) return line
+  const centers = Object.entries(FOUNTAINS)
+    .filter(([id]) => zoneById[id])
+    .map(([id, r]) => ({ c: [zoneById[id].x, zoneById[id].y], r }))
+  // alley bends that fall inside a fountain's circle are skipped (except start and end)
+  const inside = (p) => centers.some(({ c, r }) => {
+    const d = Math.hypot(p[0] - c[0], p[1] - c[1])
+    return d > 1 && d < r
+  })
+  line = line.filter((p, i) => i === 0 || i === line.length - 1 || !inside(p))
+  const out = []
+  line.forEach((p, i) => {
+    const f = centers.find(({ c }) => Math.abs(c[0] - p[0]) < 1 && Math.abs(c[1] - p[1]) < 1)
+    if (!f) return out.push(p)
+    const { c, r } = f
+    const angleTo = (q) => Math.atan2(q[1] - c[1], q[0] - c[0])
+    const onRing = (a) => [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]
+    const prev = out[out.length - 1]
+    const next = line[i + 1]
+    if (!prev && !next) return out.push(p)
+    if (!prev) return out.push(onRing(angleTo(next))) // starts at the fountain: start on its edge
+    if (!next) return out.push(onRing(angleTo(prev))) // ends at the fountain: stop on its edge
+    const a1 = angleTo(next)
+    const turnTo = (a0) => {
+      let turn = a1 - a0
+      while (turn > Math.PI) turn -= 2 * Math.PI
+      while (turn < -Math.PI) turn += 2 * Math.PI
+      return turn
+    }
+    // where to step onto the circle: try the last few points before it, keep the shortest walk
+    const first = Math.max(0, out.length - 3)
+    let best = null
+    let walked = 0
+    for (let k = first; k < out.length; k++) {
+      if (k > first) walked += Math.hypot(out[k][0] - out[k - 1][0], out[k][1] - out[k - 1][1])
+      const a0 = angleTo(out[k])
+      const cost = walked + Math.abs(Math.hypot(out[k][0] - c[0], out[k][1] - c[1]) - r) + Math.abs(turnTo(a0)) * r
+      if (!best || cost < best.cost) best = { k, a0, cost }
+    }
+    out.length = best.k + 1
+    const turn = turnTo(best.a0)
+    const steps = Math.max(1, Math.ceil(Math.abs(turn) / (Math.PI / 9))) // a point every 20°
+    for (let k = 0; k <= steps; k++) out.push(onRing(best.a0 + (turn * k) / steps))
+  })
+  return out
 }

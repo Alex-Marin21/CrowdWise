@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useMap } from 'react-leaflet'
+import { walkerY } from './layout.js'
 import { headingAt, pointAt, shortAngle, startWalk, stepWalk } from './paths.js'
 
 // Flat version of the walking camera, used until the 3D map is ready or when the browser has no WebGL
@@ -34,7 +35,7 @@ export default function NavCamera({ line, following, toLatLng, meMarker, puck, w
     const onScreen = () =>
       map.layerPointToContainerPoint(map.project(toLatLng(pointAt(line, w.walked))).subtract(map.getPixelOrigin()))
     // where "You" stay: between the top banner and the bottom sheet
-    const anchor = () => ({ x: el.clientWidth / 2, y: Math.max(el.clientHeight - 350, el.clientHeight * 0.42) })
+    const anchor = () => ({ x: el.clientWidth / 2, y: walkerY(el.clientHeight) })
     const setCamera = (at, tilt, turn, scale, pivot) => {
       el.style.transform =
         `translate(${at.x}px, ${at.y}px) rotateX(${tilt}deg) rotate(${-turn}deg) scale(${scale}) translate(${-pivot.x}px, ${-pivot.y}px)`

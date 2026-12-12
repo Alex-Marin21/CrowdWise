@@ -128,7 +128,7 @@ export default function TopBar({ zones, stands, category, onCategory, onPickStan
   }
 
   return (
-    <div className="absolute inset-x-0 top-0 z-[1000] px-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+    <div className="crowdwise-topbar absolute inset-x-0 top-0 z-[1000] px-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
 
       {/* Search bar and top buttons */}
       <div className="flex items-center gap-2">
@@ -152,7 +152,7 @@ export default function TopBar({ zones, stands, category, onCategory, onPickStan
               }
             }}
             placeholder={t('search.placeholder')}
-            className="w-full rounded-full bg-white py-3 pr-10 pl-10 text-[15px] shadow-lg outline-none"
+            className="crowdwise-search-input w-full rounded-full bg-white py-3 pr-10 pl-10 text-[15px] shadow-lg outline-none"
           />
 
           <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" />
@@ -171,7 +171,7 @@ export default function TopBar({ zones, stands, category, onCategory, onPickStan
 
           {/* Search dropdown */}
           {searchOpen && (
-            <div className="absolute inset-x-0 top-full z-10 mt-2 max-h-[55vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
+            <div className="crowdwise-search-dropdown absolute inset-x-0 top-full z-10 mt-2 max-h-[55vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
 
               {q ? (
                 <>
