@@ -1,13 +1,19 @@
 import { useState } from 'react'
 import { Utensils, CupSoda, Route, TriangleAlert, ChevronRight, ChevronUp } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext.jsx'
+import { useSwipe } from '../hooks/useSwipe.js'
 import { alertText } from './format.js'
 import Sheet from './Sheet.jsx'
 import TimeSlider from './TimeSlider.jsx'
 
-export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onStage, onAlerts, initialCollapsed = false }) {
+export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onStage, onAlerts, initialCollapsed = true }) {
   const { t } = useI18n()
   const [isCollapsed, setIsCollapsed] = useState(initialCollapsed)
+
+  const { dy, handlers } = useSwipe({
+    onUp: () => setIsCollapsed(false),
+    threshold: 35,
+  })
 
   const alert = state?.alerts?.[0]
   const zoneState = state?.zones?.find((z) => z.id === alert?.zone_id)
@@ -16,13 +22,18 @@ export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onSta
   if (isCollapsed) {
     return (
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] flex justify-center" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+
         <button
+          {...handlers}
           onClick={() => setIsCollapsed(false)}
-          className="brand-gradient pointer-events-auto flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-white shadow-lg transition-transform active:scale-95"
+          style={{ ...handlers.style, transform: `translateY(${Math.min(0, dy)}px)` }}
+          className="brand-gradient pointer-events-auto flex cursor-grab select-none items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-white shadow-lg active:cursor-grabbing"
+          aria-expanded={false}
         >
           <ChevronUp size={18} />
           {t('home.open_menu')}
         </button>
+
       </div>
     )
   }

@@ -158,7 +158,7 @@ export default function App() {
 
       {panel.type === 'home' && (
         <HomeSheet
-          initialCollapsed={panel.collapsed ?? false}
+          initialCollapsed={panel.collapsed ?? true}
           state={state}
           minutesAhead={minutesAhead}
           onMinutes={setMinutesAhead}
