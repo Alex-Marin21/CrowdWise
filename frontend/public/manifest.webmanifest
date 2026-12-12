@@ -1,0 +1,9 @@
+{
+  "name": "CrowdWise · NIBIRU",
+  "short_name": "CrowdWise",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#7b2cf5",
+  "theme_color": "#7b2cf5",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

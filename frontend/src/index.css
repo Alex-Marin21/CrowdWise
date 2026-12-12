@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-pink: #ff2d87;
+  --color-brand-purple: #7b2cf5;
+  --color-lvl-low: #22c55e;
+  --color-lvl-medium: #f59e0b;
+  --color-lvl-high: #ef4444;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #111;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, var(--color-brand-pink), var(--color-brand-purple));
+}
+
+/* Intro screen animation */
+@keyframes nudge {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: .6;
+  }
+
+  50% {
+    transform: translateY(-8px);
+    opacity: 1;
+  }
+}
+
+.nudge {
+  animation: nudge 1.4s ease-in-out infinite;
+}
+
+/* Bottom sheet animation */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+.sheet-in {
+  animation: sheet-in .28s ease-out;
+}
