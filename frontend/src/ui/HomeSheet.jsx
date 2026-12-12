@@ -40,10 +40,11 @@ export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onSta
 
   return (
     <Sheet onClose={() => setIsCollapsed(true)}>
+
       <p className="text-sm text-gray-500">{t('home.hi')} 👋</p>
       <h2 className="mb-3 text-xl font-extrabold">{t('home.question')}</h2>
 
-      <div className="mb-3 grid grid-cols-2 gap-3">
+      <div className="crowdwise-home-actions mb-3 grid grid-cols-2 gap-3">
 
         {/* Food and drinks */}
         <div className="brand-gradient rounded-2xl p-3 text-white shadow-md">
@@ -64,13 +65,17 @@ export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onSta
 
         {/* Stage navigation */}
         <button onClick={onStage} className="rounded-2xl bg-violet-50 p-4 text-left shadow-sm transition-transform active:scale-95">
+
           <Route size={24} strokeWidth={1.8} className="text-brand-purple" />
+
           <div className="mt-2 font-bold leading-tight text-violet-900">
             {t('home.stage')}
           </div>
+
           <div className="mt-1 text-[11px] text-violet-700/80">
             {t('home.stage_sub')}
           </div>
+
         </button>
       </div>
 
@@ -84,6 +89,7 @@ export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onSta
           {alertText(t, alert, zoneState)}
         </button>
       )}
+
     </Sheet>
   )
 }

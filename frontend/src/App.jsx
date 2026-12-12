@@ -26,11 +26,11 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(true)
   const [alertsOpen, setAlertsOpen] = useState(false)
 
-  // panel: home | stand {id} | zone {id} | pick-food {category} | pick-stage | nav {to, standId, saved}
+  // panel: home | stand | zone | pick-food | pick-stage | nav
   const [panel, setPanel] = useState({ type: 'home' })
 
   const { state, offline } = useCrowdState(minutesAhead)
-  const { state: nowState } = useCrowdState(0) // alerts are always about "now"
+  const { state: nowState } = useCrowdState(0)
 
   useEffect(() => {
     getZones().then(setZones).catch(() => {})
@@ -41,7 +41,7 @@ export default function App() {
   const queueById = useMemo(() => Object.fromEntries((state?.queues ?? []).map((q) => [q.stand_id, q])), [state])
   const zoneStateById = useMemo(() => Object.fromEntries((state?.zones ?? []).map((z) => [z.id, z])), [state])
 
-  // ---- candidates for faster nearby food and drinks -----------------------
+  // Candidates for faster nearby food and drinks
   const selected = panel.type === 'stand' ? standById[panel.id] : null
   const pickCategory = panel.type === 'pick-food' ? panel.category : selected?.category
 
@@ -71,6 +71,7 @@ export default function App() {
 
   const withTotal = (q) => {
     const walk = walks[q.zone_id]
+
     return { stand: standById[q.stand_id], queue: q, walk, total: walk != null ? walk + q.wait_minutes : null }
   }
 
@@ -93,10 +94,11 @@ export default function App() {
     }
   }
 
-  // ---- navigation ---------------------------------------------------------
+  // Navigation
   const navigating = panel.type === 'nav'
   const navStand = navigating && panel.standId ? standById[panel.standId] : null
-  // tap a place → show the shortest route right away (preview); "Take me" → start navigation
+
+  // Route preview before starting navigation
   const previewTo = panel.type === 'stand' ? selected?.zone_id : panel.type === 'zone' ? panel.id : null
   const route = useRoute(ME_ZONE, navigating ? panel.to : previewTo, minutesAhead)
 
@@ -118,49 +120,50 @@ export default function App() {
   const home = () => setPanel({ type: 'home' })
 
   return (
-    <div className="relative mx-auto h-full max-w-[480px] overflow-hidden bg-[#f4efe4]">
-      {zones.length > 0 && (
-        <MapView
-          zones={zones}
-          stands={stands}
-          state={state}
-          category={navigating ? (navStand?.category ?? 'stages') : category}
-          meZone={ME_ZONE}
-          selectedStandId={panel.type === 'stand' ? panel.id : panel.standId}
-          route={navigating || previewTo ? route : null}
-          preview={!navigating}
-          onZoneClick={(id) => !navigating && openZone(id)}
-          onStandClick={(id) => !navigating && openStand(id)}
-          t={t}
-        />
-      )}
+    <div className="crowdwise-app relative mx-auto h-full max-w-[480px] overflow-hidden bg-[#f4efe4]">
 
-      {navigating ? (
-        <NavBanner
-          route={route}
-          targetName={navStand?.name ?? t(`zones.${panel.to}`)}
-          queueNote={navStand && queueById[navStand.id] ? `${navStand.name}: ${queueById[navStand.id].wait_minutes} min ${t('stand.queue')}` : null}
-        />
-      ) : (
-        <TopBar
-          zones={zones}
-          stands={stands}
-          category={category}
-          onCategory={setCategory}
-          onPickStand={openStand}
-          onPickZone={openZone}
-          alertCount={nowState?.alerts?.length ?? 0}
-          onBell={() => setAlertsOpen(true)}
-          offline={offline}
-          minutesAhead={minutesAhead}
-        />
-      )}
+      {/* Map area */}
+      <div className="crowdwise-map-area absolute inset-0">
 
+        {zones.length > 0 && (
+          <MapView
+            zones={zones} stands={stands} state={state}
+            category={navigating ? (navStand?.category ?? 'stages') : category}
+            meZone={ME_ZONE}
+            selectedStandId={panel.type === 'stand' ? panel.id : panel.standId}
+            route={navigating || previewTo ? route : null}
+            preview={!navigating}
+            onZoneClick={(id) => !navigating && openZone(id)}
+            onStandClick={(id) => !navigating && openStand(id)}
+            t={t}
+          />
+        )}
+
+        {/* Search bar or navigation instructions */}
+        {navigating ? (
+          <NavBanner
+            route={route}
+            targetName={navStand?.name ?? t(`zones.${panel.to}`)}
+            queueNote={navStand && queueById[navStand.id] ? `${navStand.name}: ${queueById[navStand.id].wait_minutes} min ${t('stand.queue')}` : null}
+          />
+        ) : (
+          <TopBar
+            zones={zones} stands={stands}
+            category={category} onCategory={setCategory}
+            onPickStand={openStand} onPickZone={openZone}
+            alertCount={nowState?.alerts?.length ?? 0}
+            onBell={() => setAlertsOpen(true)}
+            offline={offline} minutesAhead={minutesAhead}
+          />
+        )}
+
+      </div>
+
+      {/* Main menu */}
       {panel.type === 'home' && (
         <HomeSheet
           initialCollapsed={panel.collapsed ?? true}
-          state={state}
-          minutesAhead={minutesAhead}
+          state={state} minutesAhead={minutesAhead}
           onMinutes={setMinutesAhead}
           onEat={(kind) => setPanel({ type: 'pick-food', category: kind })}
           onStage={() => {
@@ -171,8 +174,17 @@ export default function App() {
         />
       )}
 
-      {panel.type === 'stand' && <StandSheet item={selectedItem} alternatives={alternatives} onGo={goToStand} onClose={() => setPanel({ type: 'home', collapsed: true })} />}
+      {/* Stand details */}
+      {panel.type === 'stand' && (
+        <StandSheet
+          key={panel.id}
+          item={selectedItem} alternatives={alternatives}
+          onGo={goToStand}
+          onClose={() => setPanel({ type: 'home', collapsed: true })}
+        />
+      )}
 
+      {/* Zone details */}
       {panel.type === 'zone' && (
         <ZoneSheet
           zoneState={zoneStateById[panel.id]}
@@ -182,6 +194,7 @@ export default function App() {
         />
       )}
 
+      {/* Food and drink recommendations */}
       {panel.type === 'pick-food' && (
         <PickSheet
           title={t(panel.category === 'drinks' ? 'pick.drinks_title' : 'pick.food_title')}
@@ -199,6 +212,7 @@ export default function App() {
         />
       )}
 
+      {/* Stage recommendations */}
       {panel.type === 'pick-stage' && (
         <PickSheet
           title={t('pick.stage_title')}
@@ -219,26 +233,25 @@ export default function App() {
         />
       )}
 
+      {/* Navigation panel */}
       {navigating && (
         <NavSheet
-          route={route}
-          stand={navStand}
+          route={route} stand={navStand}
           queue={navStand ? queueById[navStand.id] : null}
-          saved={panel.saved}
-          onStop={home}
+          saved={panel.saved} onStop={home}
         />
       )}
 
+      {/* Alerts panel */}
       {alertsOpen && (
         <AlertsSheet
-          state={nowState}
-          standById={standById}
+          state={nowState} standById={standById}
           onClose={() => setAlertsOpen(false)}
-          onAlertClick={openZone}
-          onStandClick={openStand}
+          onAlertClick={openZone} onStandClick={openStand}
         />
       )}
 
+      {/* Intro screen */}
       {showIntro && (
         <IntroScreen
           alertCount={nowState?.alerts?.length ?? 0}
@@ -253,6 +266,7 @@ export default function App() {
           }}
         />
       )}
+
     </div>
   )
 }

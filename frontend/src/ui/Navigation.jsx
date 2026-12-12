@@ -37,25 +37,25 @@ export function NavBanner({ route, targetName, queueNote }) {
   const next = route.path[1]
 
   return (
-    <div className="absolute inset-x-0 top-0 z-[1000] px-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+    <div className="crowdwise-nav-banner absolute inset-x-0 top-0 z-[1000] px-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
 
-      <div className="brand-gradient rounded-3xl p-4 text-white shadow-xl">
+      <div className="crowdwise-nav-card brand-gradient rounded-3xl p-4 text-white shadow-xl">
 
         {/* Route direction */}
         <div className="flex items-center gap-3">
 
-          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/20">
+          <div className="crowdwise-nav-icon grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/20">
             {sameZone ? <Check size={30} /> : <ArrowUp size={30} />}
           </div>
 
           <div className="min-w-0">
-            <div className="text-2xl font-extrabold leading-tight">
+            <div className="crowdwise-nav-distance text-2xl font-extrabold leading-tight">
               {sameZone
                 ? t('nav.same_zone')
                 : `≈ ${t('nav.head_to', { meters: Math.max(10, firstLegMeters(route)) })}`}
             </div>
 
-            <div className="mt-1 text-sm opacity-90">
+            <div className="crowdwise-nav-direction mt-1 text-sm opacity-90">
               {sameZone ? targetName : t('nav.toward', { zone: t(`zones.${next}`) })}
             </div>
           </div>
@@ -64,7 +64,7 @@ export function NavBanner({ route, targetName, queueNote }) {
 
         {/* Destination */}
         {!sameZone && (
-          <div className="mt-3 flex items-center gap-2 border-t border-white/20 pt-3 text-sm font-semibold">
+          <div className="crowdwise-nav-destination mt-3 flex items-center gap-2 border-t border-white/20 pt-3 text-sm font-semibold">
             <MapPin size={16} className="shrink-0" />
             {targetName}
           </div>
@@ -72,7 +72,7 @@ export function NavBanner({ route, targetName, queueNote }) {
 
         {/* Queue information */}
         {queueNote && (
-          <div className="mt-2 flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold">
+          <div className="crowdwise-nav-queue mt-2 flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold">
             <Hourglass size={14} className="shrink-0" />
             {queueNote}
           </div>
@@ -93,11 +93,7 @@ export function NavSheet({ route, stand, queue, saved, onStop }) {
   // Reopen the navigation panel
   if (collapsed) {
     return (
-      <button
-        onClick={() => setCollapsed(false)}
-        className="absolute left-1/2 z-[1000] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 py-3 text-sm font-bold text-brand-purple shadow-lg transition active:scale-95"
-        style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
-      >
+      <button onClick={() => setCollapsed(false)} className="absolute left-1/2 z-[1000] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 py-3 text-sm font-bold text-brand-purple shadow-lg transition active:scale-95" style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         <ChevronUp size={20} />
         {t('nav.show_details')}
       </button>
@@ -114,7 +110,7 @@ export function NavSheet({ route, stand, queue, saved, onStop }) {
       <Sheet onClose={() => setCollapsed(true)}>
 
         {/* Saved time and arrival */}
-        <div className="mb-3 flex items-center justify-between gap-2 pr-10">
+        <div className="crowdwise-nav-summary mb-3 flex items-center justify-between gap-2 pr-10">
 
           {saved > 0 ? (
             <span className="flex items-center gap-1 rounded-full bg-green-50 px-3 py-1.5 text-xs font-bold text-green-700">
@@ -168,7 +164,7 @@ export function NavSheet({ route, stand, queue, saved, onStop }) {
     <Sheet onClose={() => setCollapsed(true)}>
 
       {/* Estimated duration and arrival */}
-      <div className="mb-3 flex items-center justify-between gap-2 pr-10">
+      <div className="crowdwise-nav-summary mb-3 flex items-center justify-between gap-2 pr-10">
 
         <div>
           <div className="text-3xl font-extrabold text-gray-900">
