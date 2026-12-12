@@ -59,11 +59,22 @@ function heatTexture() {
   return new THREE.CanvasTexture(canvas)
 }
 
-/** Throws when the browser has no WebGL. */
-export async function createScene(canvas, modelUrl) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-  renderer.shadowMap.enabled = true
+const because = (reason, cause) => Object.assign(new Error(`${reason}: ${cause?.message ?? ''}`), { reason })
+
+/**
+ * light = fewer pixels and no shadows, for phones that ran out of memory.
+ * Throws an error with `reason`: 'webgl' (the browser cannot draw 3D) or 'model' (download failed).
+ */
+export async function createScene(canvas, modelUrl, light = false) {
+  const phone = window.matchMedia('(pointer: coarse)').matches
+  let renderer
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !light })
+  } catch (e) {
+    throw because('webgl', e)
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, light ? 1.25 : 2))
+  renderer.shadowMap.enabled = !light
   renderer.shadowMap.type = THREE.PCFShadowMap
 
   const scene = new THREE.Scene()
@@ -77,8 +88,9 @@ export async function createScene(canvas, modelUrl) {
   const sun = new THREE.DirectionalLight('#fff4e0', 1.9)
   sun.position.set(-20, 90, 60)
   sun.target.position.set(32, 0, 6)
-  sun.castShadow = true
-  sun.shadow.mapSize.set(4096, 4096)
+  sun.castShadow = !light
+  const detail = phone ? 2048 : 4096
+  sun.shadow.mapSize.set(detail, detail)
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 60, bottom: -60, near: 1, far: 220 })
   sun.shadow.normalBias = 0.05
   scene.add(sun, sun.target)
@@ -92,7 +104,7 @@ export async function createScene(canvas, modelUrl) {
   } catch (e) {
     controls.dispose()
     renderer.dispose()
-    throw e
+    throw because('model', e)
   }
   // nothing in the model moves: one drawing of the shadows is enough
   renderer.shadowMap.autoUpdate = false

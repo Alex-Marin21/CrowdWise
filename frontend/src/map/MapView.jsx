@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LocateFixed } from 'lucide-react'
+import { LoaderCircle, LocateFixed, RotateCw } from 'lucide-react'
 import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
 import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
 import NavScene from './NavScene.jsx'
-import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
+import EvacuationLayer from './EvacuationLayer.jsx'
+import { SIDE_PATHS, aroundFountains, endAtStand, walkLine } from './paths.js'
+import { freeCenter, uiInsets } from './layout.js'
 import './map.css'
 
 // Official map image is 1920 x 1008 px (contract section 4)
@@ -24,6 +26,7 @@ const GRADIENTS = {
 const ROUTE_COLOR = '#d6158c' // NIBIRU pink
 const USE_OFFICIAL_MAP = false // true = official NIBIRU image, false = our drawn map (BaseMap.jsx)
 const NAMED_PINS = 6 // stand names shown only for the fastest ones (+ selected), like the design
+const TRIES_3D = 4 // then navigation stays on the flat map
 const START_ZOOM = 0 // zoom when the app opens
 const GROUP_BELOW = -0.25 // zoomed out more than this → one pin per zone instead of every stand
 
@@ -42,25 +45,49 @@ function pinIcon(html) {
 }
 
 // Not navigating → center on "You". While navigating, NavCamera moves the map.
-function CenterOnYou({ home, navigating }) {
+// Not navigating → put "You" in the middle of the free part of the screen
+// (above the sheet in portrait, right of the panel in landscape). Again after a rotation.
+function CenterOnYou({ home, navigating, previewing }) {
   const map = useMap()
   useEffect(() => {
     if (navigating) return
-    // shift the center down so "You" sits above the bottom sheet
-    const [x, y] = home ? [home.x, home.y] : FESTIVAL_CENTER
-    map.flyTo(toLatLng([x, y + 110]), START_ZOOM, { duration: 0.6 })
+    const center = (animate) => {
+      const el = map.getContainer()
+      const [x, y] = home ? [home.x, home.y] : FESTIVAL_CENTER
+      const zoom = animate ? START_ZOOM : map.getZoom()
+      const free = freeCenter(el)
+      const offset = L.point(el.clientWidth / 2 - free.x, el.clientHeight / 2 - free.y)
+      const target = map.unproject(map.project(toLatLng([x, y]), zoom).add(offset), zoom)
+      if (animate) map.flyTo(target, zoom, { duration: 0.6 })
+      else map.setView(target, zoom, { animate: false })
+    }
+    center(true)
+    // rotation / window resize: re-center (unless a route preview is on screen: it re-fits itself)
+    const onResize = () => !previewing.current && center(false)
+    map.on('resize', onResize)
+    return () => map.off('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigating])
   return null
 }
 
-// Route preview (before "Take me"): move the map so the whole route is visible.
+// Route preview (before "Take me"): move the map so the whole route is visible
+// in the free part of the screen. Again when the screen size changes (rotation).
 function FitPreview({ line }) {
   const map = useMap()
   const key = line ? JSON.stringify(line) : null
   useEffect(() => {
     if (!line || line.length < 2) return
-    map.flyToBounds(L.latLngBounds(line), { paddingTopLeft: [30, 150], paddingBottomRight: [30, 340], maxZoom: 0.75, duration: 0.6 })
+    const fit = (animate) => {
+      const i = uiInsets(map.getContainer())
+      const opts = { paddingTopLeft: [i.left, i.top], paddingBottomRight: [i.right, i.bottom], maxZoom: 0.75 }
+      if (animate) map.flyToBounds(L.latLngBounds(line), { ...opts, duration: 0.6 })
+      else map.fitBounds(L.latLngBounds(line), { ...opts, animate: false })
+    }
+    fit(true)
+    const onResize = () => fit(false)
+    map.on('resize', onResize)
+    return () => map.off('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return null
@@ -127,7 +154,7 @@ const DestinationPin = ({ name }) => (
 )
 
 // Default texts until Maria's i18n is plugged in through the `t` prop.
-const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center' }
+const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center', 'nav.loading_3d': 'Loading 3D…', 'nav.retry_3d': 'No 3D · try again' }
 const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 
 /**
@@ -139,6 +166,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  *  selectedStandId      – highlighted stand
  *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
  *  preview              – true: only show the route (dashed, no camera); false: navigate it
+ *  evacuation           – GET /api/evacuation plan (useEvacuation): shows the way out, gates, incident
  *  onZoneClick(id), onStandClick(id)
  *  t(key)               – optional translate function from the UI
  *                         (zones.<id>, status.you, nav.avoided_label, nav.recenter, map.destination)
@@ -155,13 +183,15 @@ export default function MapView({
   onStandClick,
   t,
   preview = false,
+  evacuation = null,
 }) {
   const [zoom, setZoom] = useState(START_ZOOM)
   const [following, setFollowing] = useState(true) // navigation camera behind "You"
   // draws the route far outside the screen too: the tilted camera sees more than the flat map
   const [renderer] = useState(() => L.svg({ padding: 3 }))
   const [map, setMap] = useState(null)
-  const [scene, setScene] = useState('loading') // 3D map: loading | ready | failed (then navigation uses the flat map)
+  // 3D map: loading | ready | failed. Not ready = navigation uses the flat map and switches by itself later.
+  const [scene, setScene] = useState({ status: 'loading', attempt: 0 })
   const walk = useRef(null) // progress of the simulated walk
   const meMarker = useRef(null)
   const puck = useRef(null)
@@ -222,9 +252,11 @@ export default function MapView({
   // route to a stand: end the line at the stand itself
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
   const line = route?.path ? walkLine(route.path, zoneById) : null
-  const points = line?.length && isDestination ? endAtStand(line, selected, zoneById) : line
+  const points = aroundFountains(line?.length && isDestination ? endAtStand(line, selected, zoneById) : line, zoneById)
   const navKey = !preview && points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
   const previewLine = preview && points?.length > 1 ? points.map(toLatLng) : null
+  const previewing = useRef(false)
+  previewing.current = !!previewLine || !!evacuation
   // The server always routes from the start zone, so keep the first line while you walk:
   // a new one (reloaded every 10 s) could pull "You" to another alley.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -232,7 +264,7 @@ export default function MapView({
   const routeLine = navLine?.map(toLatLng)
   useEffect(() => setFollowing(true), [navKey])
 
-  const use3d = scene === 'ready'
+  const use3d = scene.status === 'ready'
   const heat = useMemo(
     () =>
       zoneStates
@@ -397,7 +429,8 @@ export default function MapView({
         {navLine && !use3d && (
           <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} walk={walk} />
         )}
-        <CenterOnYou home={me} navigating={!!navLine} />
+        {evacuation && <EvacuationLayer plan={evacuation} meZone={meZone} zoneById={zoneById} toLatLng={toLatLng} t={t} />}
+        <CenterOnYou home={me} navigating={!!navLine} previewing={previewing} />
         <FitPreview line={previewLine} />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
@@ -412,8 +445,10 @@ export default function MapView({
         ))}
       </MapContainer>
 
-      {map && scene !== 'failed' && (
+      {map && scene.status !== 'failed' && (
         <NavScene
+          key={scene.attempt}
+          attempt={scene.attempt}
           map={map}
           mapHeight={H}
           line={use3d ? navLine : null}
@@ -423,8 +458,10 @@ export default function MapView({
           routeColor={ROUTE_COLOR}
           walk={walk}
           youLabel={text('status.you')}
-          onReady={() => setScene('ready')}
-          onFail={() => setScene('failed')}
+          onReady={() => setScene((s) => ({ ...s, status: 'ready' }))}
+          onFail={(reason) =>
+            setScene((s) => ({ status: s.attempt < (reason === 'stopped' ? 12 : TRIES_3D - 1) ? 'loading' : 'failed', attempt: s.attempt + 1, reason }))
+          }
           onGrab={() => setFollowing(false)}
         />
       )}
@@ -450,6 +487,21 @@ export default function MapView({
             </div>
           </div>
         </>
+      )}
+      {navLine && scene.status === 'loading' && (
+        <div className="absolute top-[30%] left-3 z-[900] flex items-center gap-2 rounded-full bg-white/90 px-3 py-2 text-xs font-bold text-brand-purple shadow-lg">
+          <LoaderCircle size={14} className="animate-spin" />
+          {text('nav.loading_3d')}
+        </div>
+      )}
+      {navLine && scene.status === 'failed' && (
+        <button
+          onClick={() => setScene({ status: 'loading', attempt: 0 })}
+          className="absolute top-[30%] left-3 z-[900] flex items-center gap-2 rounded-full bg-white/90 px-3 py-2 text-xs font-bold text-brand-purple shadow-lg transition active:scale-95"
+        >
+          <RotateCw size={14} />
+          {text('nav.retry_3d')} ({scene.reason})
+        </button>
       )}
       {navLine && !following && (
         <button

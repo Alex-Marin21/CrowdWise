@@ -101,11 +101,19 @@ function closestOnSegment(p, [a, b]) {
 // Open squares: you can walk straight across them, up to this many px from the middle.
 const OPEN_SQUARES = { nibiru_square: 90 }
 
-// Route to a stand. If the stand is right next to the route line, step off there;
+// A stand among other containers: the route stops on the alley in front of it
+// (like Google Maps stops in front of the building) instead of cutting through
+// the containers around it. Only a stand this close to the alley gets the last step.
+const DOOR_STEP = 12
+
+// Route to a stand. If the stand is right next to the route line, stop there;
 // otherwise keep walking on the alleys from the last zone to the alley point
-// closest to the stand, and only then step off to the stand.
+// closest to the stand, and stop there.
 export function endAtStand(line, stand, zoneById) {
-  const [target, ...rest] = SIDE_PATHS[stand.id] ?? [[stand.x, stand.y]]
+  const side = SIDE_PATHS[stand.id]
+  const [target, ...rest] = side ?? [[stand.x, stand.y]]
+  // from the alley point `p`: the side path (Lidl...), or one step if the stand is right there
+  const door = (p) => (side ? [target, ...rest] : dist(p, target) <= DOOR_STEP ? [target] : [])
 
     // 0) open squares (no alleys, you just walk across): straight from the middle of the square
   const square = zoneById?.[stand.zone_id]
@@ -113,7 +121,7 @@ export function endAtStand(line, stand, zoneById) {
     const i = line.findIndex((p) => p[0] === square.x && p[1] === square.y)
     if (i >= 0) return [...line.slice(0, i + 1), target, ...rest]
   }
-  
+
   // 1) closest point on the route line itself
   let best = { dist: Infinity, i: 0, p: line[0] }
   for (let i = 1; i < line.length; i++) {
@@ -121,7 +129,7 @@ export function endAtStand(line, stand, zoneById) {
     const d = dist(p, target)
     if (d < best.dist) best = { dist: d, i, p }
   }
-  if (best.dist < 30 || !zoneById) return [...line.slice(0, best.i), best.p, target, ...rest]
+  if (best.dist < 30 || !zoneById) return [...line.slice(0, best.i), best.p, ...door(best.p)]
 
   // 2) walk on the alleys: leave the route at whichever point makes the whole walk shortest
   const { adj, pos, segments } = walkwayNetwork(zoneById)
@@ -163,11 +171,11 @@ export function endAtStand(line, stand, zoneById) {
     const k = key(p)
     if (d[k] !== undefined && (!leave || walked + d[k] < leave.total)) leave = { i, k, total: walked + d[k] }
   })
-  if (!leave) return [...line.slice(0, best.i), best.p, target, ...rest]
+  if (!leave) return [...line.slice(0, best.i), best.p, ...door(best.p)]
 
   const walk = []
   for (let k = next[leave.k]; k && k !== tmp; k = next[k]) walk.push(pos[k])
-  return [...line.slice(0, leave.i + 1), ...walk, att.p, target, ...rest]
+  return [...line.slice(0, leave.i + 1), ...walk, att.p, ...door(att.p)]
 }
 
 // ---------------------------------------------------------------- walking along a line
@@ -204,4 +212,60 @@ export const startWalk = (line) => ({ line, walked: 0, heading: headingAt(line, 
 export function stepWalk(w, dt, moving) {
   if (moving) w.walked = Math.min(lineLength(w.line), w.walked + WALK_SPEED * dt)
   w.heading += shortAngle(headingAt(w.line, w.walked) - w.heading) * (1 - Math.exp(-dt / TURN_SECONDS))
+}
+
+// ---------------------------------------------------------------- fountains
+// Zones whose point is a fountain / monument you walk AROUND, not through (radius in px).
+export const FOUNTAINS = { nibiru_square: 54 }
+
+/**
+ * Bends the route line around the fountains: where the line goes through a fountain
+ * center, walk on a small circle around it (shortest side) instead.
+ */
+export function aroundFountains(line, zoneById) {
+  if (!line || line.length < 2 || !zoneById) return line
+  const centers = Object.entries(FOUNTAINS)
+    .filter(([id]) => zoneById[id])
+    .map(([id, r]) => ({ c: [zoneById[id].x, zoneById[id].y], r }))
+  // alley bends that fall inside a fountain's circle are skipped (except start and end)
+  const inside = (p) => centers.some(({ c, r }) => {
+    const d = Math.hypot(p[0] - c[0], p[1] - c[1])
+    return d > 1 && d < r
+  })
+  line = line.filter((p, i) => i === 0 || i === line.length - 1 || !inside(p))
+  const out = []
+  line.forEach((p, i) => {
+    const f = centers.find(({ c }) => Math.abs(c[0] - p[0]) < 1 && Math.abs(c[1] - p[1]) < 1)
+    if (!f) return out.push(p)
+    const { c, r } = f
+    const angleTo = (q) => Math.atan2(q[1] - c[1], q[0] - c[0])
+    const onRing = (a) => [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]
+    const prev = out[out.length - 1]
+    const next = line[i + 1]
+    if (!prev && !next) return out.push(p)
+    if (!prev) return out.push(onRing(angleTo(next))) // starts at the fountain: start on its edge
+    if (!next) return out.push(onRing(angleTo(prev))) // ends at the fountain: stop on its edge
+    const a1 = angleTo(next)
+    const turnTo = (a0) => {
+      let turn = a1 - a0
+      while (turn > Math.PI) turn -= 2 * Math.PI
+      while (turn < -Math.PI) turn += 2 * Math.PI
+      return turn
+    }
+    // where to step onto the circle: try the last few points before it, keep the shortest walk
+    const first = Math.max(0, out.length - 3)
+    let best = null
+    let walked = 0
+    for (let k = first; k < out.length; k++) {
+      if (k > first) walked += Math.hypot(out[k][0] - out[k - 1][0], out[k][1] - out[k - 1][1])
+      const a0 = angleTo(out[k])
+      const cost = walked + Math.abs(Math.hypot(out[k][0] - c[0], out[k][1] - c[1]) - r) + Math.abs(turnTo(a0)) * r
+      if (!best || cost < best.cost) best = { k, a0, cost }
+    }
+    out.length = best.k + 1
+    const turn = turnTo(best.a0)
+    const steps = Math.max(1, Math.ceil(Math.abs(turn) / (Math.PI / 9))) // a point every 20°
+    for (let k = 0; k <= steps; k++) out.push(onRing(best.a0 + (turn * k) / steps))
+  })
+  return out
 }

@@ -25,10 +25,12 @@ function place(el, spot) {
  *  heat           – [{ x, y, radius, color, alpha }] crowded zones
  *  labels         – [{ id, x, y, always, node }] names and pins over the map
  *  walk           – ref with the progress of the walk, shared with NavCamera
- *  onReady/onFail – 3D can be used / cannot (no WebGL, model not loaded)
+ *  attempt        – 0, then +1 after every failure (MapView gives a new `key`): waits longer, then draws lighter
+ *  onReady        – 3D can be used
+ *  onFail(reason) – 'webgl' | 'model' | 'code' (not downloaded) | 'stopped' (phones do this in the background)
  *  onGrab         – the user moved the map
  */
-export default function NavScene({ map, mapHeight, line, following, heat, labels, routeColor, walk, youLabel, onReady, onFail, onGrab }) {
+export default function NavScene({ map, mapHeight, line, following, heat, labels, routeColor, walk, youLabel, attempt, onReady, onFail, onGrab }) {
   const box = useRef(null)
   const canvasBox = useRef(null)
   const puck = useRef(null)
@@ -104,59 +106,64 @@ export default function NavScene({ map, mapHeight, line, following, heat, labels
 
     const fail = (e) => {
       if (!alive) return
+      alive = false
       console.warn('No 3D map, navigation uses the flat one:', e.message)
-      live.current.onFail()
+      live.current.onFail(e.reason ?? 'code')
     }
 
-    import('./scene3d.js')
-      .then((m) => {
-        mixPose = m.mixPose
-        return m.createScene(canvas, MODEL_URL)
-      })
-      .then((created) => {
-        if (!alive) return created.dispose()
-        scene = created
-        canvas.addEventListener('webglcontextlost', () => fail(new Error('WebGL stopped')))
-        // first drawing now, while hidden, so navigation starts without a pause
-        scene.resize()
-        scene.setPose(flat())
-        scene.render()
-        scene.controls.addEventListener('change', () => {
-          if (phase !== 'in' && phase !== 'follow') return
-          phase = 'free'
-          live.current.onGrab()
+    const wait = setTimeout(load, Math.min(attempt, 2) * 1500)
+    function load() {
+      import('./scene3d.js')
+        .then((m) => {
+          mixPose = m.mixPose
+          return m.createScene(canvas, MODEL_URL, attempt > 1)
         })
-        flight.current = {
-          scene,
-          start(newLine) {
-            map.stop() // the flat map may still be flying to the route preview
-            if (walk.current?.line !== newLine) walk.current = startWalk(newLine)
-            scene.controls.enabled = true
-            fly('in')
-            if (frame) return
-            last = performance.now()
-            frame = requestAnimationFrame(draw)
-          },
-          stop() {
-            scene.controls.enabled = false
-            if (phase !== 'off') fly('out')
-          },
-          recenter() {
-            if (phase === 'free') fly('in')
-          },
-        }
-        live.current.onReady()
-      })
-      .catch(fail)
+        .then((created) => {
+          if (!alive) return created.dispose()
+          scene = created
+          canvas.addEventListener('webglcontextlost', () => fail(Object.assign(new Error('WebGL stopped'), { reason: 'stopped' })))
+          // first drawing now, while hidden, so navigation starts without a pause
+          scene.resize()
+          scene.setPose(flat())
+          scene.render()
+          scene.controls.addEventListener('change', () => {
+            if (phase !== 'in' && phase !== 'follow') return
+            phase = 'free'
+            live.current.onGrab()
+          })
+          flight.current = {
+            scene,
+            start(newLine) {
+              map.stop() // the flat map may still be flying to the route preview
+              if (walk.current?.line !== newLine) walk.current = startWalk(newLine)
+              scene.controls.enabled = true
+              fly('in')
+              if (frame) return
+              last = performance.now()
+              frame = requestAnimationFrame(draw)
+            },
+            stop() {
+              scene.controls.enabled = false
+              if (phase !== 'off') fly('out')
+            },
+            recenter() {
+              if (phase === 'free') fly('in')
+            },
+          }
+          live.current.onReady()
+        })
+        .catch(fail)
+    }
 
     return () => {
       alive = false
+      clearTimeout(wait)
       cancelAnimationFrame(frame)
       flight.current = null
       scene?.dispose()
       canvas.remove()
     }
-  }, [map, mapHeight, walk])
+  }, [map, mapHeight, walk, attempt])
 
   useEffect(() => {
     if (!line) return

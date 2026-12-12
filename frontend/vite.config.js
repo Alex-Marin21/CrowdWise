@@ -9,6 +9,7 @@ export default defineConfig({
   resolve: {
     alias: { '@shared': fileURLToPath(new URL('../shared', import.meta.url)) },
   },
+  build: { target: ['es2020', 'safari15'] }, // older iPhones too (iOS 15 is the first one with WebGL 2)
   server: {
     host: true, // lets you open the app from your phone on the same Wi-Fi
     fs: { allow: ['..'] },
