@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { getStands, getZones } from './api.js'
 import { useCrowdState } from './hooks/useCrowdState.js'
 import { useRoute } from './hooks/useRoute.js'
+import { useEvacuation } from './hooks/useEvacuation.js'
 import { useWalkTimes } from './hooks/useWalkTimes.js'
 import { useI18n } from './i18n/I18nContext.jsx'
 import MapView from './map/MapView.jsx'
 import AlertsSheet from './ui/AlertsSheet.jsx'
+import EvacuationBanner from './ui/EvacuationBanner.jsx'
 import HomeSheet from './ui/HomeSheet.jsx'
 import IntroScreen from './ui/IntroScreen.jsx'
 import { NavBanner, NavSheet } from './ui/Navigation.jsx'
@@ -17,8 +19,12 @@ import ZoneSheet from './ui/ZoneSheet.jsx'
 // No GPS in the demo: "You" are always in this zone.
 const ME_ZONE = 'comedy_club'
 
+// Simulated incident location for the demo.
+const DEMO_INCIDENT_ZONE = 'nibiru_arena'
+
 export default function App() {
   const { t } = useI18n()
+
   const [zones, setZones] = useState([])
   const [stands, setStands] = useState([])
   const [minutesAhead, setMinutesAhead] = useState(0)
@@ -26,11 +32,15 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(true)
   const [alertsOpen, setAlertsOpen] = useState(false)
 
-  // panel: home | stand | zone | pick-food | pick-stage | nav
+  // panel: home | stand | zone | pick-food | pick-stage | nav | evacuation
   const [panel, setPanel] = useState({ type: 'home' })
 
   const { state, offline } = useCrowdState(minutesAhead)
   const { state: nowState } = useCrowdState(0)
+
+  // Evacuation mode always uses the current crowd state.
+  const evacuating = panel.type === 'evacuation'
+  const evacuation = useEvacuation(evacuating, DEMO_INCIDENT_ZONE, 0)
 
   useEffect(() => {
     getZones().then(setZones).catch(() => {})
@@ -110,7 +120,9 @@ export default function App() {
     setPanel({ type: 'stand', id })
   }
 
-  const goToStand = (id, saved) => setPanel({ type: 'nav', to: standById[id].zone_id, standId: id, saved })
+  const goToStand = (id, saved) => setPanel({
+    type: 'nav', to: standById[id].zone_id, standId: id, saved
+  })
 
   const openZone = (id) => {
     setAlertsOpen(false)
@@ -118,6 +130,19 @@ export default function App() {
   }
 
   const home = () => setPanel({ type: 'home' })
+
+  // Simulate an evacuation triggered by the organizers.
+  const startEvacuationDemo = () => {
+    setShowIntro(false)
+    setAlertsOpen(false)
+    setMinutesAhead(0)
+    setPanel({ type: 'evacuation' })
+  }
+
+  // Return to the normal map after the simulation.
+  const endEvacuationDemo = () => {
+    setPanel({ type: 'home', collapsed: true })
+  }
 
   return (
     <div className="crowdwise-app relative mx-auto h-full max-w-[480px] overflow-hidden bg-[#f4efe4]">
@@ -127,26 +152,35 @@ export default function App() {
 
         {zones.length > 0 && (
           <MapView
-            zones={zones} stands={stands} state={state}
-            category={navigating ? (navStand?.category ?? 'stages') : category}
+            zones={zones} stands={stands}
+            state={evacuating ? nowState : state}
+            category={evacuating ? 'all' : navigating ? (navStand?.category ?? 'stages') : category}
             meZone={ME_ZONE}
             selectedStandId={panel.type === 'stand' ? panel.id : panel.standId}
-            route={navigating || previewTo ? route : null}
-            preview={!navigating}
-            onZoneClick={(id) => !navigating && openZone(id)}
-            onStandClick={(id) => !navigating && openStand(id)}
+            route={!evacuating && (navigating || previewTo) ? route : null}
+            preview={!navigating && !evacuating}
+            evacuation={evacuating ? evacuation : null}
+            onZoneClick={(id) => !evacuating && !navigating && openZone(id)}
+            onStandClick={(id) => !evacuating && !navigating && openStand(id)}
             t={t}
           />
         )}
 
-        {/* Search bar or navigation instructions */}
-        {navigating ? (
+        {/* Evacuation, navigation or normal search bar */}
+        {evacuating ? (
+
+          <EvacuationBanner plan={evacuation} meZone={ME_ZONE} onEnd={endEvacuationDemo} />
+
+        ) : navigating ? (
+
           <NavBanner
             route={route}
             targetName={navStand?.name ?? t(`zones.${panel.to}`)}
             queueNote={navStand && queueById[navStand.id] ? `${navStand.name}: ${queueById[navStand.id].wait_minutes} min ${t('stand.queue')}` : null}
           />
+
         ) : (
+
           <TopBar
             zones={zones} stands={stands}
             category={category} onCategory={setCategory}
@@ -154,7 +188,9 @@ export default function App() {
             alertCount={nowState?.alerts?.length ?? 0}
             onBell={() => setAlertsOpen(true)}
             offline={offline} minutesAhead={minutesAhead}
+            onDemoIncident={startEvacuationDemo}
           />
+
         )}
 
       </div>
@@ -187,10 +223,11 @@ export default function App() {
       {/* Zone details */}
       {panel.type === 'zone' && (
         <ZoneSheet
+          key={panel.id}
           zoneState={zoneStateById[panel.id]}
           isPrediction={state?.is_prediction}
           onGo={() => setPanel({ type: 'nav', to: panel.id })}
-          onClose={home}
+          onClose={() => setPanel({ type: 'home', collapsed: true })}
         />
       )}
 
@@ -243,7 +280,7 @@ export default function App() {
       )}
 
       {/* Alerts panel */}
-      {alertsOpen && (
+      {!evacuating && alertsOpen && (
         <AlertsSheet
           state={nowState} standById={standById}
           onClose={() => setAlertsOpen(false)}

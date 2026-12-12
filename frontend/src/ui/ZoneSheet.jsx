@@ -1,5 +1,7 @@
-import { Users, Clock, Route, TriangleAlert, Activity, TrendingUp, TrendingDown, Minus } from 'lucide-react'
+import { useState } from 'react'
+import { Users, Clock, Route, TriangleAlert, Activity, TrendingUp, TrendingDown, Minus, ChevronUp } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext.jsx'
+import { useSwipe } from '../hooks/useSwipe.js'
 import Sheet from './Sheet.jsx'
 
 const LEVEL_STYLES = {
@@ -31,6 +33,12 @@ const TREND_ICONS = {
 
 export default function ZoneSheet({ zoneState, isPrediction, onGo, onClose }) {
   const { t } = useI18n()
+  const [collapsed, setCollapsed] = useState(false)
+
+  const { dy, handlers } = useSwipe({
+    onUp: () => setCollapsed(false),
+    threshold: 35,
+  })
 
   if (!zoneState) return null
 
@@ -39,8 +47,31 @@ export default function ZoneSheet({ zoneState, isPrediction, onGo, onClose }) {
   const colors = LEVEL_STYLES[z.level] ?? LEVEL_STYLES.medium
   const TrendIcon = TREND_ICONS[z.trend] ?? Activity
 
+  // Collapsed panel — keep the route preview visible
+  if (collapsed) {
+    return (
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] flex justify-center"
+        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+      >
+        <button
+          {...handlers}
+          onClick={() => setCollapsed(false)}
+          style={{ ...handlers.style, transform: `translateY(${Math.min(0, dy)}px)` }}
+          className="pointer-events-auto flex cursor-grab select-none items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-brand-purple shadow-lg active:cursor-grabbing"
+          aria-expanded={false}
+        >
+          <ChevronUp size={18} />
+          {t('nav.show_details')}
+        </button>
+      </div>
+    )
+  }
+
   return (
-    <Sheet onClose={onClose}>
+    <Sheet onClose={onClose} onSwipeDown={() => setCollapsed(true)}>
+
+      {/* Zone information */}
       <div className="mb-3 pr-10">
         <h2 className="text-xl font-extrabold text-gray-900">
           {t(`zones.${z.id}`)}
@@ -84,6 +115,7 @@ export default function ZoneSheet({ zoneState, isPrediction, onGo, onClose }) {
 
       {/* Zone statistics */}
       <div className="mb-3 grid grid-cols-2 gap-2">
+
         <div className="rounded-2xl bg-violet-50 p-3">
           <Users size={20} className="mb-2 text-brand-purple" />
 
@@ -121,6 +153,7 @@ export default function ZoneSheet({ zoneState, isPrediction, onGo, onClose }) {
             </span>
           </div>
         )}
+
       </div>
 
       {/* Crowded area warning */}
@@ -134,6 +167,7 @@ export default function ZoneSheet({ zoneState, isPrediction, onGo, onClose }) {
         </div>
       )}
 
+      {/* Start navigation */}
       <button
         onClick={onGo}
         className="brand-gradient flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-bold text-white shadow-lg transition active:scale-[0.98]"
@@ -141,6 +175,7 @@ export default function ZoneSheet({ zoneState, isPrediction, onGo, onClose }) {
         <Route size={20} />
         {t('zone.take_me')}
       </button>
+
     </Sheet>
   )
 }
