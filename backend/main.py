@@ -83,7 +83,7 @@ def stands(zone_id: str | None = None):
 
 @app.get("/api/state")
 def state(minutes_ahead: int = 0, rain_start: datetime | None = None, rain_end: datetime | None = None):
-    """rain_start + rain_end (optional) = rain forecast: the predictions and alerts take it into account."""
+    """rain_start + rain_end (optional) = another rain forecast than the one in the data."""
     if minutes_ahead not in crowd.MINUTES_AHEAD:
         return invalid_minutes_ahead()
     if rain_start is None and rain_end is None:

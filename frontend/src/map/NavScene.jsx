@@ -24,13 +24,14 @@ function place(el, spot) {
  *  following      – true: camera behind "You"; false: the user looks around, "You" keep walking
  *  heat           – [{ x, y, radius, color, alpha }] crowded zones
  *  labels         – [{ id, x, y, always, node }] names and pins over the map
+ *  raining        – rain, grey sky and wet ground
  *  walk           – ref with the progress of the walk, shared with NavCamera
  *  attempt        – 0, then +1 after every failure (MapView gives a new `key`): waits longer, then draws lighter
  *  onReady        – 3D can be used
  *  onFail(reason) – 'webgl' | 'model' | 'code' (not downloaded) | 'stopped' (phones do this in the background)
  *  onGrab         – the user moved the map
  */
-export default function NavScene({ map, mapHeight, line, following, heat, labels, routeColor, walk, youLabel, attempt, onReady, onFail, onGrab }) {
+export default function NavScene({ map, mapHeight, line, following, heat, labels, raining, routeColor, walk, youLabel, attempt, onReady, onFail, onGrab }) {
   const box = useRef(null)
   const canvasBox = useRef(null)
   const puck = useRef(null)
@@ -38,7 +39,7 @@ export default function NavScene({ map, mapHeight, line, following, heat, labels
   const flight = useRef(null)
   const live = useRef(null) // latest props for the animation loop
   useEffect(() => {
-    live.current = { labels, onReady, onFail, onGrab }
+    live.current = { labels, raining, onReady, onFail, onGrab }
   })
 
   useEffect(() => {
@@ -75,6 +76,7 @@ export default function NavScene({ map, mapHeight, line, following, heat, labels
     const draw = (now) => {
       const dt = Math.min((now - last) / 1000, 0.1)
       last = now
+      const hidden = opacity === 0
       if (phase === 'out') {
         flown = Math.min(1, flown + dt / FLY_SECONDS)
         scene.setPose(mixPose(from, flat(), smooth(flown)))
@@ -90,6 +92,7 @@ export default function NavScene({ map, mapHeight, line, following, heat, labels
         if (phase === 'in') scene.setPose(mixPose(from, behind(), smooth(flown)))
         if (phase === 'follow') scene.setPose(behind())
       }
+      scene.setRain(live.current.raining, now / 1000, dt, hidden)
       scene.render()
 
       box.current.style.opacity = opacity

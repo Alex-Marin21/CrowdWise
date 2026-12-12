@@ -5,6 +5,7 @@ import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from
 import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
 import NavScene from './NavScene.jsx'
+import Rain from './Rain.jsx'
 import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
 import './map.css'
 
@@ -134,7 +135,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 /**
  * Props (all data comes from src/api.js):
  *  zones, stands        – GET /api/zones, GET /api/stands
- *  state                – GET /api/state (colors = zones[].level, pins = queues[])
+ *  state                – GET /api/state (colors = zones[].level, pins = queues[], raining)
  *  category             – 'all' | 'food' | 'nightlife' | 'coffee' | 'stages'
  *  meZone               – zone id where "You" is shown
  *  selectedStandId      – highlighted stand
@@ -164,6 +165,7 @@ export default function MapView({
   const [map, setMap] = useState(null)
   // 3D map: loading | ready | failed. Not ready = navigation uses the flat map and switches by itself later.
   const [scene, setScene] = useState({ status: 'loading', attempt: 0 })
+  const raining = !!state?.raining // at the moment shown (now or the prediction on the slider)
   const walk = useRef(null) // progress of the simulated walk
   const meMarker = useRef(null)
   const puck = useRef(null)
@@ -414,6 +416,8 @@ export default function MapView({
         ))}
       </MapContainer>
 
+      {raining && <Rain paused={!!navLine && use3d} />}
+
       {map && scene.status !== 'failed' && (
         <NavScene
           key={scene.attempt}
@@ -424,6 +428,7 @@ export default function MapView({
           following={following}
           heat={heat}
           labels={labels}
+          raining={raining}
           routeColor={ROUTE_COLOR}
           walk={walk}
           youLabel={text('status.you')}

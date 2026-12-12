@@ -2,7 +2,9 @@
 import json
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from threading import Lock
 from zlib import crc32
 
 from . import replay
@@ -16,10 +18,10 @@ except Exception as e:  # a broken prediction module must not stop the server
     predict = None
 
 try:
-    from prediction.weather import predict_with_rain
+    from prediction.weather import predict_with_rain, rain_window_from_csv
 except Exception as e:
     log.warning("prediction.weather not available, rain forecasts are ignored: %s", e)
-    predict_with_rain = None
+    predict_with_rain = rain_window_from_csv = None
 
 Rain = tuple[str, str]  # (start, end) of the forecast rain, local ISO strings
 
@@ -94,33 +96,49 @@ def predict_all(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, 
     return result
 
 
-_cache: tuple[float, dict[int, dict[str, int]]] | None = None
+@lru_cache
+def rain_forecast(day: date) -> Rain | None:
+    """When it rains on a festival day (14:00-04:00): the demo's weather forecast is the `rain` column of history.csv."""
+    return rain_window_from_csv(day.isoformat()) if rain_window_from_csv else None
 
 
-def predictions(now: datetime) -> dict[int, dict[str, int]]:
-    global _cache
-    cached = _cache
-    if cached is None or time.monotonic() - cached[0] >= PREDICTION_TTL:
-        cached = _cache = (time.monotonic(), predict_all(now))
-    return cached[1]
+def is_raining(t: datetime, rain: Rain | None) -> bool:
+    return rain is not None and datetime.fromisoformat(rain[0]) <= t < datetime.fromisoformat(rain[1])
 
 
-_rain_cache: tuple[float, Rain, dict[int, dict[str, int]]] | None = None  # only the last forecast asked for
+_cache: dict[Rain | None, tuple[float, dict[int, dict[str, int]]]] = {}
+_cache_lock = Lock()
 
 
-def rain_predictions(now: datetime, rain: Rain) -> dict[int, dict[str, int]]:
-    global _rain_cache
-    cached = _rain_cache
-    if cached is None or cached[1] != rain or time.monotonic() - cached[0] >= PREDICTION_TTL:
-        cached = _rain_cache = (time.monotonic(), rain, predict_all(now, rain))
-    return cached[2]
+def predictions(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, int]]:
+    """predict_all(), at most once every PREDICTION_TTL. It is slow (about 1 s), so only one request
+    computes it; the others get the previous result meanwhile."""
+    def fresh(entry):
+        return entry is not None and time.monotonic() - entry[0] < PREDICTION_TTL
+
+    entry = _cache.get(rain)
+    if fresh(entry):
+        return entry[1]
+    if not _cache_lock.acquire(blocking=entry is None):
+        return entry[1]
+    try:
+        entry = _cache.get(rain)
+        if not fresh(entry):
+            if rain not in _cache and len(_cache) >= 4:  # forecasts come from the URL: do not keep them all
+                _cache.clear()
+            entry = _cache[rain] = (time.monotonic(), predict_all(now, rain))
+        return entry[1]
+    finally:
+        _cache_lock.release()
 
 
 def get_state(minutes_ahead: int, rain: Rain | None = None) -> dict:
+    """rain: another forecast instead of the one in the data."""
     now = replay.clock.now()
+    rain = rain or rain_forecast((now - timedelta(hours=6)).date())  # after midnight it is still the same festival day
     current = replay.counts_at(now)
     dry = predictions(now)
-    predicted = rain_predictions(now, rain) if rain else dry
+    predicted = predictions(now, rain) if rain else dry
     by_minutes = {0: current, **predicted}
 
     counts = by_minutes[minutes_ahead]
@@ -154,6 +172,7 @@ def get_state(minutes_ahead: int, rain: Rain | None = None) -> dict:
         "minutes_ahead": minutes_ahead,
         "is_prediction": minutes_ahead > 0,
         "mode": "replay",
+        "raining": is_raining(now + timedelta(minutes=minutes_ahead), rain),
         "zones": zones,
         "alerts": overcrowded + will_be_crowded,
         "queues": stand_queues({z["id"]: counts[z["id"]] / z["capacity"] for z in ZONES}),
