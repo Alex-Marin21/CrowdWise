@@ -1,0 +1,161 @@
+// Walkways between zones, traced on the official map (px, 1920 x 1008).
+// Drawing only: costs and the chosen route come from the server (shared/graph.json).
+// Key = 'a|b' for every edge of graph.json; value = the bends between a and b.
+export const WALKWAYS = {
+  'parking_bus|entrance_nw': [[420, 135], [520, 230], [600, 262], [740, 262]],
+  'camping|entrance_nw': [[830, 180], [790, 190]],
+  'entrance_nw|beer_garden': [[800, 262], [895, 268], [907, 315]],
+  'entrance_nw|amusement_park': [[800, 262], [895, 268], [925, 320], [985, 342], [1003, 305]],
+  'beer_garden|amusement_park': [[907, 315], [925, 320], [985, 342], [1003, 305]],
+  'beer_garden|medical': [[855, 400], [840, 428]],
+  'beer_garden|roller_rink': [[850, 428], [852, 460]],
+  'medical|roller_rink': [[852, 460]],
+  'roller_rink|planet_park': [[885, 461], [955, 461], [958, 510], [968, 575], [985, 635]],
+  'amusement_park|sports_courts': [[1003, 305], [1010, 342], [1128, 345], [1128, 391], [1180, 391]],
+  'sports_courts|food_court': [[1180, 391], [1240, 391], [1243, 462], [1330, 462]],
+  'sports_courts|planet_park': [[1180, 433], [1136, 435], [1147, 467], [1174, 500], [1165, 537], [1100, 593]],
+  'planet_park|nibiru_arena': [[985, 635], [1012, 668], [1050, 703], [1100, 728], [1165, 745], [1235, 750]],
+  'food_court|nibiru_square': [[1330, 462], [1428, 464], [1428, 508]],
+  'food_court|central_stage': [[1330, 462], [1428, 464], [1424, 378], [1500, 370], [1565, 362]],
+  'nibiru_square|comedy_club': [[1392, 585], [1400, 607], [1465, 608]],
+  'nibiru_square|fashion_street': [[1428, 508], [1480, 525], [1487, 562], [1570, 563], [1606, 572]],
+  'nibiru_square|nibiru_arena': [[1392, 585], [1385, 612], [1412, 680], [1298, 683]],
+  'central_stage|fashion_street': [[1578, 395], [1575, 482], [1622, 480]],
+  'fashion_street|hype_play': [[1606, 572], [1600, 640], [1580, 682], [1512, 682]],
+  'fashion_street|entrance_se': [[1606, 572], [1600, 640], [1590, 790], [1572, 840], [1575, 885], [1640, 900]],
+  'comedy_club|hype_play': [[1500, 662], [1512, 682]],
+  'comedy_club|nibiru_arena': [[1470, 682], [1298, 683]],
+  'hype_play|nibiru_arena': [[1512, 682], [1298, 683]],
+  'hype_play|entrance_se': [[1515, 820], [1560, 845], [1575, 885], [1640, 900]],
+  'nibiru_arena|entrance_se': [[1298, 683], [1580, 682], [1590, 790], [1572, 840], [1575, 885], [1640, 900]],
+}
+
+// Alleys that are on the official map but are not a link between two zones in graph.json.
+// Drawn on the map and used for the last bit to a stand (never by the server).
+export const EXTRA_ALLEYS = [
+  [[955, 461], [1050, 463], [1136, 460], [1136, 435]], // along the top of the big lawn, under the courts
+  [[1128, 345], [1240, 346], [1290, 347], [1424, 378]], // north promenade, in front of the top row of containers
+  [[1240, 391], [1240, 346]], // from the courts up to the north promenade
+]
+
+// Side paths to places that are far from the walkways (stand id -> path, ends at the door).
+export const SIDE_PATHS = {
+  lidl: [[1578, 395], [1640, 398], [1674, 425]],
+}
+
+// Bends from a to b, in walking order (the keys are undirected).
+const bends = (a, b) => WALKWAYS[`${a}|${b}`] ?? [...(WALKWAYS[`${b}|${a}`] ?? [])].reverse()
+
+// The line to draw for a route: every zone of the path + the bends between them.
+export function walkLine(path, zoneById) {
+  const line = []
+  path.forEach((id, i) => {
+    if (i > 0) line.push(...bends(path[i - 1], id))
+    if (zoneById[id]) line.push([zoneById[id].x, zoneById[id].y])
+  })
+  // only passing by a zone: drop the detour in and out (a, b, a -> a)
+  for (let i = 1; i < line.length - 1; i++) {
+    if (String(line[i - 1]) === String(line[i + 1])) {
+      line.splice(i, 2)
+      i = Math.max(0, i - 2)
+    }
+  }
+  return line
+}
+
+// ---------------------------------------------------------------- last bit to a stand
+// All walkways as one network (bends + zone points), so the last bit from the
+// last zone to the stand also walks on the alleys instead of cutting across.
+const key = (p) => `${Math.round(p[0])},${Math.round(p[1])}`
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+
+function walkwayNetwork(zoneById) {
+  const adj = {}
+  const pos = {}
+  const segments = []
+  const link = (a, b) => {
+    const [ka, kb] = [key(a), key(b)]
+    if (ka === kb) return
+    pos[ka] = a
+    pos[kb] = b
+    ;(adj[ka] ??= []).push([kb, dist(a, b)])
+    ;(adj[kb] ??= []).push([ka, dist(a, b)])
+    segments.push([a, b])
+  }
+  for (const k of Object.keys(WALKWAYS)) {
+    const [a, b] = k.split('|')
+    if (!zoneById[a] || !zoneById[b]) continue
+    const line = [[zoneById[a].x, zoneById[a].y], ...WALKWAYS[k], [zoneById[b].x, zoneById[b].y]]
+    for (let i = 1; i < line.length; i++) link(line[i - 1], line[i])
+  }
+  for (const line of EXTRA_ALLEYS) for (let i = 1; i < line.length; i++) link(line[i - 1], line[i])
+  return { adj, pos, segments }
+}
+
+function closestOnSegment(p, [a, b]) {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+  const k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)))
+  return [a[0] + k * dx, a[1] + k * dy]
+}
+
+// Route to a stand. If the stand is right next to the route line, step off there;
+// otherwise keep walking on the alleys from the last zone to the alley point
+// closest to the stand, and only then step off to the stand.
+export function endAtStand(line, stand, zoneById) {
+  const [target, ...rest] = SIDE_PATHS[stand.id] ?? [[stand.x, stand.y]]
+
+  // 1) closest point on the route line itself
+  let best = { dist: Infinity, i: 0, p: line[0] }
+  for (let i = 1; i < line.length; i++) {
+    const p = closestOnSegment(target, [line[i - 1], line[i]])
+    const d = dist(p, target)
+    if (d < best.dist) best = { dist: d, i, p }
+  }
+  if (best.dist < 30 || !zoneById) return [...line.slice(0, best.i), best.p, target, ...rest]
+
+  // 2) walk on the alleys: leave the route at whichever point makes the whole walk shortest
+  const { adj, pos, segments } = walkwayNetwork(zoneById)
+  let att = null
+  for (const seg of segments) {
+    const p = closestOnSegment(target, seg)
+    const d = dist(p, target)
+    if (!att || d < att.d) att = { d, p, seg }
+  }
+  const tmp = 'stand'
+  const [ka, kb] = [key(att.seg[0]), key(att.seg[1])]
+  pos[tmp] = att.p
+  adj[tmp] = [[ka, dist(att.p, att.seg[0])], [kb, dist(att.p, att.seg[1])]]
+  adj[ka].push([tmp, dist(att.p, att.seg[0])])
+  adj[kb].push([tmp, dist(att.p, att.seg[1])])
+
+  // distances from the stand's alley point to every alley point
+  const d = { [tmp]: 0 }
+  const next = {} // next step towards the stand
+  const done = new Set()
+  while (true) {
+    let u = null
+    for (const id in d) if (!done.has(id) && (u === null || d[id] < d[u])) u = id
+    if (u === null) break
+    done.add(u)
+    for (const [v, w] of adj[u] ?? []) {
+      if (d[v] === undefined || d[u] + w < d[v]) {
+        d[v] = d[u] + w
+        next[v] = u
+      }
+    }
+  }
+
+  // best place to leave the route = walked so far + walk from there to the stand
+  let walked = 0
+  let leave = null
+  line.forEach((p, i) => {
+    if (i > 0) walked += dist(line[i - 1], p)
+    const k = key(p)
+    if (d[k] !== undefined && (!leave || walked + d[k] < leave.total)) leave = { i, k, total: walked + d[k] }
+  })
+  if (!leave) return [...line.slice(0, best.i), best.p, target, ...rest]
+
+  const walk = []
+  for (let k = next[leave.k]; k && k !== tmp; k = next[k]) walk.push(pos[k])
+  return [...line.slice(0, leave.i + 1), ...walk, att.p, target, ...rest]
+}

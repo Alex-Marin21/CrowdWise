@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
 import BaseMap, { CANVAS } from './BaseMap.jsx'
+import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
 import './map.css'
 
 // Official map image is 1920 x 1008 px (contract section 4)
@@ -107,17 +108,6 @@ function ZoneGroups({ groups, zoneName }) {
   ))
 }
 
-// The server route ends at the zone center. If the stand comes before that center,
-// stop the line at the stand (no back-and-forth); otherwise walk on to the stand.
-function endAtStand(points, stand) {
-  const target = [stand.x, stand.y]
-  if (points.length < 2) return [...points, target]
-  const prev = points[points.length - 2]
-  const center = points[points.length - 1]
-  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
-  return dist(prev, target) < dist(prev, center) ? [...points.slice(0, -1), target] : [...points, target]
-}
-
 // Default texts until Maria's i18n is plugged in through the `t` prop.
 const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination' }
 const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
@@ -129,7 +119,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  *  category             – 'food' | 'nightlife' | 'coffee' | 'stages'
  *  meZone               – zone id where "You" is shown
  *  selectedStandId      – highlighted stand
- *  route                – GET /api/route (draws `points`, marks `avoided`)
+ *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
  *  onZoneClick(id), onStandClick(id)
  *  t(key)               – optional translate function from the UI
  *                         (zones.<id>, status.you, nav.avoided_label, map.destination)
@@ -166,6 +156,11 @@ export default function MapView({
     [...pins].sort((a, b) => a.wait_minutes - b.wait_minutes).slice(0, NAMED_PINS).map((p) => p.stand_id),
   )
 
+  // a chosen stand with no queue estimate (shops, Lidl...) still needs its pin
+  if (selected?.x != null && !pins.some((p) => p.stand_id === selected.id)) {
+    pins.push({ stand_id: selected.id, zone_id: selected.zone_id, wait_minutes: '•', queue_level: 'low', stand: selected })
+  }
+
   // zoomed out (and nothing selected): group the stands per zone
   const grouped = zoom < GROUP_BELOW && !selected
   const groups = Object.values(
@@ -182,7 +177,8 @@ export default function MapView({
 
   // route to a stand: end the line at the stand itself
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
-  const points = route?.points ? (isDestination ? endAtStand(route.points, selected) : route.points) : null
+  const line = route?.path ? walkLine(route.path, zoneById) : null
+  const points = line?.length && isDestination ? endAtStand(line, selected, zoneById) : line
   const routeLine = points?.length > 1 ? points.map(toLatLng) : null
 
   const start = me ? [me.x, me.y + 110] : FESTIVAL_CENTER
@@ -244,7 +240,7 @@ export default function MapView({
           return (
             <Marker
               key={`lbl-${z.id}-${cls}`}
-              position={toLatLng([z.x, avoided ? z.y : z.y + 34])}
+              position={toLatLng([z.x, avoided ? z.y : z.y + (z.id === meZone ? 52 : 34)])}
               zIndexOffset={avoided ? 1500 : -100}
               icon={pinIcon(`<div class="zone-label ${cls}">${label}</div>`)}
               eventHandlers={{ click: () => onZoneClick?.(z.id) }}
@@ -271,7 +267,7 @@ export default function MapView({
           return (
             <Marker
               key={`${p.stand_id}-${p.wait_minutes}-${cls}`}
-              position={toLatLng([p.stand.x, p.stand.y])}
+              position={toLatLng(SIDE_PATHS[p.stand_id]?.at(-1) ?? [p.stand.x, p.stand.y])}
               zIndexOffset={isSel ? 1000 : named.has(p.stand_id) ? 500 : 0}
               icon={pinIcon(
                 `<div class="stand-pin ${cls}">` +
@@ -282,6 +278,15 @@ export default function MapView({
             />
           )
         })
+      )}
+
+      {/* Lidl is a landmark: tap the building to open it */}
+      {standById.lidl && (
+        <Marker
+          position={toLatLng([1707, 429])}
+          icon={pinIcon('<div class="landmark" role="button" aria-label="Lidl"></div>')}
+          eventHandlers={{ click: () => onStandClick?.('lidl') }}
+        />
       )}
 
       {/* "You" = planet Nibiru */}

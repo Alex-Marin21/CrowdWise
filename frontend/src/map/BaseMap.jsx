@@ -1,5 +1,7 @@
 import { SVGOverlay } from 'react-leaflet'
 import standsFile from '@shared/stands.json'
+import zonesFile from '@shared/zones.json'
+import { EXTRA_ALLEYS, SIDE_PATHS, WALKWAYS, walkLine } from './paths.js'
 
 // Our own drawn map of NIBIRU + Costinesti, in the style of the official map.
 // Same pixel space as the official map (1920 x 1008): every x,y from zones.json /
@@ -17,7 +19,7 @@ const C = {
   plaza: '#efe2cc',
   lawn: '#bfe39f',
   lawnEdge: '#a9d68a',
-  alley: '#f4e7d2',
+  alley: '#efdcbb',
   road: '#ffffff',
   roadEdge: '#d9d2c5',
   pink: '#f6b8d4',
@@ -44,32 +46,42 @@ const FESTIVAL = [
 // green areas (traced from the official map)
 const LAWNS = [
   'M780,470 L1175,470 L1180,930 L780,930 Z', // the big Planet park lawn (west)
-  'M1245,520 Q1300,505 1335,520 L1335,610 Q1290,625 1245,610 Z', // left of Piata Nibiru
-  'M1255,625 L1330,625 L1290,700 Z', // triangles under the food court
-  'M1345,625 L1420,625 L1385,700 Z',
-  'M1265,445 Q1340,430 1420,445 L1420,465 Q1340,455 1265,470 Z', // strip under the arc of containers
+  'M1247,525 L1305,538 Q1324,550 1312,566 L1288,594 L1247,602 Z', // garden left of Piata Nibiru
+  'M1345,538 L1374,540 L1376,570 L1372,602 L1362,602 L1335,562 Z',
+  'M1325,580 L1350,602 L1300,602 Z',
+  'M1305,614 L1360,614 L1392,668 L1262,668 Z',
+  'M1425,662 L1488,662 L1500,674 L1418,674 Z', // strip under the Comedy club
 ]
+const ROUNDABOUTS = [[985, 635, 30], [955, 461, 18], [1210, 491, 18], [1290, 608, 14]]
 
-// beige alleys on the lawn + small roundabouts
-const ALLEYS = [
-  'M905,470 C910,560 945,610 985,640 C1040,680 1110,705 1180,740',
-  'M985,640 C1035,600 1090,540 1175,495',
-  'M985,640 C980,720 960,820 930,930',
-]
-const ROUNDABOUTS = [[985, 640, 30], [955, 455, 22], [1210, 452, 18], [1300, 715, 18]]
+// zone positions come from shared/zones.json, so letters and routes always meet
+const ZONE = Object.fromEntries((zonesFile.zones ?? zonesFile).map((z) => [z.id, z]))
+// walkways = the same lines the routes follow
+const ALLEYS = [...Object.keys(WALKWAYS).map((key) => walkLine(key.split('|'), ZONE)), ...Object.values(SIDE_PATHS), ...EXTRA_ALLEYS]
+
+// a letter that should sit on its building instead of on the zone point
+const LETTER_AT = {
+  sports_courts: [1208, 412], // P on the padel court
+}
+
+// letters of the official map, drawn on the zone points (where routes start and end)
+const LETTERS = {
+  nibiru_arena: 'A', central_stage: 'B', beer_garden: 'C', comedy_club: 'D', hype_play: 'E', amusement_park: 'F',
+  planet_park: 'G', nibiru_square: 'V', roller_rink: 'Q', sports_courts: 'P',
+}
 
 // planets of Planet park (x, y, r, base, stripe, ring)
 const PLANETS = [
-  [905, 640, 30, '#f2a43a', '#d9531e', false],
-  [870, 725, 24, '#ece4dc', '#b9a99a', true],
-  [985, 752, 26, '#7a2f32', '#b45a54', false],
-  [1077, 605, 22, '#f04f97', '#ff9cc8', false],
-  [1140, 625, 21, '#c98a3a', '#8a5a2a', false],
-  [1055, 560, 17, '#9a5a4a', '#5e3328', false],
-  [1012, 607, 12, '#cfe0d6', '#8fb3a5', false],
-  [1107, 550, 13, '#f4dd7a', '#e3bd3d', false],
-  [1068, 673, 17, '#b8b4f0', '#7e78d8', false],
-  [1130, 700, 14, '#3b3fb0', '#6d71e0', false],
+  [905, 624, 30, '#f2a43a', '#d9531e', false],
+  [870, 709, 24, '#ece4dc', '#b9a99a', true],
+  [985, 736, 26, '#7a2f32', '#b45a54', false],
+  [1077, 589, 22, '#f04f97', '#ff9cc8', false],
+  [1140, 609, 21, '#c98a3a', '#8a5a2a', false],
+  [1055, 544, 17, '#9a5a4a', '#5e3328', false],
+  [1012, 591, 12, '#cfe0d6', '#8fb3a5', false],
+  [1107, 534, 13, '#f4dd7a', '#e3bd3d', false],
+  [1068, 657, 17, '#b8b4f0', '#7e78d8', false],
+  [1130, 684, 14, '#3b3fb0', '#6d71e0', false],
 ]
 
 // ---------------------------------------------------------------- helpers
@@ -87,6 +99,16 @@ function along(poly, step) {
     for (let d = 0; d < len; d += step) dots.push([ax + ((bx - ax) * d) / len, ay + ((by - ay) * d) / len])
   }
   return dots
+}
+
+function nearLine(line, x, y, max) {
+  return line.some(([bx, by], i) => {
+    if (i === 0) return false
+    const [ax, ay] = line[i - 1]
+    const [dx, dy] = [bx - ax, by - ay]
+    const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+    return Math.hypot(ax + k * dx - x, ay + k * dy - y) < max
+  })
 }
 
 // trees = bushy clusters, like on the official map (not round balls)
@@ -109,7 +131,7 @@ const TREES = (() => {
   for (const [gx, gy, n, spread] of groups) {
     for (let i = 0; i < n; i++) out.push([gx + (r() - 0.5) * spread * 2, gy + (r() - 0.5) * spread * 2, 6 + r() * 6])
   }
-  return out
+  return out.filter(([x, y, r]) => !ALLEYS.some((line) => nearLine(line, x, y, r + 11)))
 })()
 
 function Tree({ x, y, r, i }) {
@@ -258,7 +280,6 @@ function Arena() {
       ].map(([x, y, sc], i) => (
         <Palm key={i} x={x} y={y} s={sc} turn={i * 17} />
       ))}
-      <Letter x={1295} y={812} l="A" />
     </g>
   )
 }
@@ -281,7 +302,6 @@ function HypePlay() {
       <text x="1482" y="812" textAnchor="middle" fontSize="14" fontWeight="800" fill="#fff">hype</text>
       <rect x="1435" y="830" width="64" height="14" rx="3" fill="#5b2161" />
       <rect x="1438" y="855" width="50" height="18" rx="3" fill="#f6b8d4" stroke="#e989b8" strokeWidth="2" />
-      <Letter x={1540} y={700} l="E" />
     </g>
   )
 }
@@ -313,16 +333,13 @@ function FoodCorner() {
 function PiataNibiru() {
   return (
     <g>
-      <circle cx="1460" cy="565" r="48" fill="#f3e9da" stroke="#e8d9c2" strokeWidth="3" />
+      <circle cx={ZONE.nibiru_square.x} cy={ZONE.nibiru_square.y} r="48" fill="#f3e9da" stroke="#e8d9c2" strokeWidth="3" />
       {[0, 45, 90, 135].map((a) => (
-        <line key={a} x1="1460" y1="525" x2="1460" y2="605" stroke="#e8d9c2" strokeWidth="2" transform={`rotate(${a} 1460 565)`} />
+        <line key={a} x1="1415" y1="515" x2="1415" y2="595" stroke="#e8d9c2" strokeWidth="2" transform={`rotate(${a} 1415 555)`} />
       ))}
-      <circle cx="1460" cy="565" r="16" fill="#f9cfe2" />
-      {/* Space theatre stage (D) */}
-      <path d="M1440,660 A40,40 0 0 1 1505,640 L1495,665 A25,25 0 0 0 1452,676 Z" fill={C.pink} stroke={C.pinkDark} strokeWidth="2" />
-      <Letter x={1440} y={555} l="V" r={17} />
-      <Letter x={1478} y={535} l="I" r={17} />
-      <Letter x={1478} y={655} l="D" r={17} />
+      <circle cx={ZONE.nibiru_square.x} cy={ZONE.nibiru_square.y} r="16" fill="#f9cfe2" />
+      {/* Comedy club (D) */}
+      <path transform="translate(-4 -6)" d="M1440,660 A40,40 0 0 1 1505,640 L1495,665 A25,25 0 0 0 1452,676 Z" fill={C.pink} stroke={C.pinkDark} strokeWidth="2" />
     </g>
   )
 }
@@ -331,17 +348,16 @@ function SmallVenues() {
   return (
     <g>
       {/* medical tent */}
-      <rect x="772" y="452" width="70" height="66" rx="6" fill="#8e5a95" />
-      <path d="M800,485 h14 M807,478 v14" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+      <rect x="765" y="445" width="70" height="66" rx="6" fill="#8e5a95" />
+      <path d="M793,478 h14 M800,471 v14" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
       {/* beer garden deck with long tables (C) */}
       <rect x="835" y="335" width="95" height="75" rx="6" fill={C.plaza} />
       {[350, 366, 382, 398].map((y) => (
         <rect key={y} x="848" y={y} width="70" height="6" rx="2" fill="#d9c3a0" />
       ))}
       <rect x="790" y="340" width="34" height="34" rx="4" fill="#e66aa6" />
-      <Letter x={885} y={322} l="C" />
       {/* roller rink (Q) */}
-      <circle cx="880" cy="508" r="24" fill="#f2a24a" stroke="#d9791e" strokeWidth="3" />
+      <circle cx="875" cy="505" r="24" fill="#f2a24a" stroke="#d9791e" strokeWidth="3" />
       {/* sports courts: basketball + padel */}
       <rect x="1120" y="402" width="44" height="32" rx="3" fill="#e8a36a" stroke="#fff" strokeWidth="2" />
       <rect x="1186" y="392" width="44" height="40" rx="3" fill="#3f6fd1" stroke="#fff" strokeWidth="2" />
@@ -354,13 +370,13 @@ function SmallVenues() {
       <circle cx="1065" cy="262" r="16" fill="#f6b8d4" stroke="#e66aa6" strokeWidth="3" />
       <rect x="940" y="296" width="55" height="12" rx="4" fill="#e66aa6" transform="rotate(-25 967 302)" />
       <rect x="1030" y="285" width="40" height="22" rx="4" fill={C.pinkLight} stroke={C.pinkDark} strokeWidth="2" />
-      <Letter x={1045} y={235} l="F" />
       {/* J: long strip of pink stalls */}
       <rect x="1188" y="525" width="30" height="150" rx="6" fill={C.pinkLight} stroke={C.pinkDark} strokeWidth="2" />
       {/* Lidl */}
       <rect x="1672" y="400" width="70" height="58" rx="5" fill="#e66aa6" />
       <rect x="1690" y="412" width="34" height="34" rx="3" fill="#1f4fa8" />
-      <circle cx="1707" cy="429" r="12" fill="#ffd600" />
+      <circle cx="1707" cy="429" r="14" fill="#ffd600" />
+      <text x="1707" y="432.5" textAnchor="middle" fontSize="10" fontWeight="800" fill="#1f4fa8">LIDL</text>
       {/* big carousel in Planet park */}
       <g>
         <ellipse cx="895" cy="902" rx="42" ry="10" fill="#000" opacity=".08" />
@@ -369,12 +385,7 @@ function SmallVenues() {
         ))}
         <circle cx="890" cy="860" r="9" fill="#e66aa6" />
       </g>
-      <Letter x={1170} y={415} l="O" r={13} />
-      <Letter x={1208} y={412} l="P" r={13} />
-      <Letter x={880} y={508} l="Q" r={16} />
-      <Letter x={1203} y={600} l="J" r={16} />
-      <Letter x={1135} y={700} l="G" r={15} />
-      <Letter x={1708} y={385} l="E" r={14} />
+      <Letter x={1203} y={600} l="J" r={13} />
     </g>
   )
 }
@@ -463,8 +474,8 @@ export default function BaseMap() {
       {LAWNS.map((d, i) => (
         <path key={i} d={d} fill={C.lawn} stroke={C.lawnEdge} strokeWidth="3" />
       ))}
-      {ALLEYS.map((d, i) => (
-        <path key={i} d={d} fill="none" stroke={C.alley} strokeWidth="22" strokeLinecap="round" />
+      {ALLEYS.map((line, i) => (
+        <polyline key={i} points={pts(line)} fill="none" stroke={C.alley} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />
       ))}
       {ROUNDABOUTS.map(([x, y, r], i) => (
         <g key={i}>
@@ -483,6 +494,13 @@ export default function BaseMap() {
       <HypePlay />
       <CentralStage />
       <SmallVenues />
+      {/* the two gates */}
+      {[ZONE.entrance_nw, ZONE.entrance_se].map((z) => (
+        <g key={z.id}>
+          <circle cx={z.x} cy={z.y} r="18" fill="#f0088a" stroke="#fff" strokeWidth="4" />
+          <path d={`M${z.x - 8},${z.y} h12 m-5,-5 l5,5 l-5,5 M${z.x + 2},${z.y - 9} h7 v18 h-7`} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" />
+        </g>
+      ))}
 
       {/* trees last, so they sit on top like on the official map */}
       {TREES.map(([x, y, r], i) => (
@@ -494,6 +512,10 @@ export default function BaseMap() {
         <Container key={st.id} x={st.x} y={st.y} style={STAND_STYLE[st.category]} wide={st.category === 'nightlife' || st.category === 'shopping'} />
       ))}
 
+      {/* zone letters on top, exactly where the routes start and end */}
+      {Object.entries(LETTERS).map(([id, l]) => (
+        <Letter key={id} x={LETTER_AT[id]?.[0] ?? ZONE[id].x} y={LETTER_AT[id]?.[1] ?? ZONE[id].y} l={l} r={15} />
+      ))}
     </SVGOverlay>
   )
 }
