@@ -83,7 +83,7 @@ def stands(zone_id: str | None = None):
 
 @app.get("/api/state")
 def state(minutes_ahead: int = 0, rain_start: datetime | None = None, rain_end: datetime | None = None):
-    """rain_start + rain_end (optional) = rain forecast: the predictions and alerts take it into account."""
+    """rain_start + rain_end (optional) = another rain forecast than the one in the data."""
     if minutes_ahead not in crowd.MINUTES_AHEAD:
         return invalid_minutes_ahead()
     if rain_start is None and rain_end is None:
@@ -103,7 +103,7 @@ def evacuation(incident_zone: str | None = None, minutes_ahead: int = 0):
     from prediction.evacuation import evacuation_plan  # here: a broken module must not stop the server
 
     now = replay.clock.now()
-    counts = crowd.predictions(now)[minutes_ahead] if minutes_ahead else replay.counts_at(now)
+    counts = crowd.predictions(now, crowd.rain_forecast(now))[minutes_ahead] if minutes_ahead else crowd.counts_at(now)
     return {"time": (now + timedelta(minutes=minutes_ahead)).isoformat(), "minutes_ahead": minutes_ahead,
             **evacuation_plan(counts, incident_zone)}
 

@@ -6,6 +6,7 @@ import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
 import NavScene from './NavScene.jsx'
 import EvacuationLayer from './EvacuationLayer.jsx'
+import Rain from './Rain.jsx'
 import { SIDE_PATHS, aroundFountains, endAtStand, walkLine } from './paths.js'
 import { freeCenter, uiInsets } from './layout.js'
 import './map.css'
@@ -79,7 +80,7 @@ function FitPreview({ line }) {
   useEffect(() => {
     if (!line || line.length < 2) return
     const fit = (animate) => {
-      const i = uiInsets(map.getContainer())
+      const i = uiInsets()
       const opts = { paddingTopLeft: [i.left, i.top], paddingBottomRight: [i.right, i.bottom], maxZoom: 0.75 }
       if (animate) map.flyToBounds(L.latLngBounds(line), { ...opts, duration: 0.6 })
       else map.fitBounds(L.latLngBounds(line), { ...opts, animate: false })
@@ -90,6 +91,17 @@ function FitPreview({ line }) {
     return () => map.off('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  return null
+}
+
+// Landscape: opening a panel makes the map narrower without a window resize, which Leaflet cannot see.
+function SizeWatcher() {
+  const map = useMap()
+  useEffect(() => {
+    const watch = new ResizeObserver(() => map.invalidateSize({ pan: false }))
+    watch.observe(map.getContainer())
+    return () => watch.disconnect()
+  }, [map])
   return null
 }
 
@@ -160,7 +172,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 /**
  * Props (all data comes from src/api.js):
  *  zones, stands        – GET /api/zones, GET /api/stands
- *  state                – GET /api/state (colors = zones[].level, pins = queues[])
+ *  state                – GET /api/state (colors = zones[].level, pins = queues[], raining)
  *  category             – 'all' | 'food' | 'nightlife' | 'coffee' | 'stages'
  *  meZone               – zone id where "You" is shown
  *  selectedStandId      – highlighted stand
@@ -192,6 +204,7 @@ export default function MapView({
   const [map, setMap] = useState(null)
   // 3D map: loading | ready | failed. Not ready = navigation uses the flat map and switches by itself later.
   const [scene, setScene] = useState({ status: 'loading', attempt: 0 })
+  const raining = !!state?.raining // at the moment shown (now or the prediction on the slider)
   const walk = useRef(null) // progress of the simulated walk
   const meMarker = useRef(null)
   const puck = useRef(null)
@@ -432,6 +445,7 @@ export default function MapView({
         {evacuation && <EvacuationLayer plan={evacuation} meZone={meZone} zoneById={zoneById} toLatLng={toLatLng} t={t} />}
         <CenterOnYou home={me} navigating={!!navLine} previewing={previewing} />
         <FitPreview line={previewLine} />
+        <SizeWatcher />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
         {/* letters (A, B, J...) are drawn on the map: an invisible tap area opens their zone */}
@@ -445,6 +459,8 @@ export default function MapView({
         ))}
       </MapContainer>
 
+      {raining && <Rain paused={!!navLine && use3d} />}
+
       {map && scene.status !== 'failed' && (
         <NavScene
           key={scene.attempt}
@@ -455,6 +471,7 @@ export default function MapView({
           following={following}
           heat={heat}
           labels={labels}
+          raining={raining}
           routeColor={ROUTE_COLOR}
           walk={walk}
           youLabel={text('status.you')}

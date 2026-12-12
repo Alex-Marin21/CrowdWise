@@ -12,6 +12,7 @@
   "alerts.predicted": "Alerte predictive",
   "alert.overcrowded": "{zone} e plină ({pct}%). Evit-o deocamdată.",
   "alert.will_be_crowded": "{zone} va fi aglomerată în {minutes} min.",
+  "alert.rain_crowding": "Din cauza ploii, {zone} se umple în {minutes} min.",
   "search.placeholder": "Unde vrei să mergi?",
   "search.no_results": "Nimic găsit",
   "search.recent": "Căutări recente",

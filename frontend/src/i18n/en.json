@@ -12,6 +12,7 @@
   "alerts.predicted": "Predicted alerts",
   "alert.overcrowded": "{zone} is full ({pct}%). Avoid it for now.",
   "alert.will_be_crowded": "{zone} will be crowded in {minutes} min.",
+  "alert.rain_crowding": "Because of the rain, {zone} will be full in {minutes} min.",
   "search.placeholder": "Where do you want to go?",
   "search.no_results": "Nothing found",
   "search.recent": "Recent searches",
