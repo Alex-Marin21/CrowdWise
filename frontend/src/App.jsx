@@ -22,7 +22,7 @@ export default function App() {
   const [zones, setZones] = useState([])
   const [stands, setStands] = useState([])
   const [minutesAhead, setMinutesAhead] = useState(0)
-  const [category, setCategory] = useState('food')
+  const [category, setCategory] = useState('all')
   const [showIntro, setShowIntro] = useState(true)
   const [alertsOpen, setAlertsOpen] = useState(false)
 
