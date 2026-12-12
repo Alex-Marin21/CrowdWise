@@ -87,17 +87,21 @@ export default function EvacuationBanner({ plan, meZone, onEnd }) {
 
       </div>
 
-      {/* End simulation */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1100] flex justify-start px-3" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+      {/* End simulation button */}
+      <button
+        type="button"
+        onClick={onEnd}
+        className="absolute left-3 z-[1100] flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-center text-sm font-bold leading-tight text-gray-700 shadow-md transition-transform hover:bg-gray-50 active:scale-95"
+        style={{
+          bottom: 'max(16px, env(safe-area-inset-bottom))',
+          width: 'min(220px, calc((100% - 36px) / 2))',
+        }}
+      >
 
-        <button type="button" onClick={onEnd} className="pointer-events-auto flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-gray-700 shadow-lg transition active:scale-95">
+        <RotateCcw size={18} className="shrink-0" />
+        <span>{t('evac.demo_end')}</span>
 
-          <RotateCcw size={17} />
-          {t('evac.demo_end')}
-
-        </button>
-
-      </div>
+      </button>
 
     </>
   )
