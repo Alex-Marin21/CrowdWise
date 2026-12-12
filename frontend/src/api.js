@@ -1,13 +1,16 @@
 // The ONLY place in the app that talks to the server (see shared/contract.md).
 // Flip USE_MOCK to false when Alex's FastAPI runs on localhost:8000.
-import zonesMock from '@shared/zones.json'
-import standsMock from '@shared/stands.json'
+import zonesData from '@shared/zones.json'
+import standsData from '@shared/stands.json'
 import graphMock from '@shared/graph.json'
 import state0 from '@shared/mock_state_0.json'
 import state15 from '@shared/mock_state_15.json'
 import state30 from '@shared/mock_state_30.json'
 import state60 from '@shared/mock_state_60.json'
 import routeMock from '@shared/mock_route.json'
+
+const zonesMock = Array.isArray(zonesData) ? zonesData : zonesData.zones
+const standsMock = Array.isArray(standsData) ? standsData : standsData.stands
 
 export const USE_MOCK = true
 export const API_BASE = 'http://localhost:8000'
