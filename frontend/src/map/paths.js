@@ -192,3 +192,16 @@ export function headingAt(line, walked) {
   const [a, b] = [pointAt(line, at - 6), pointAt(line, at + 18)]
   return (Math.atan2(b[0] - a[0], a[1] - b[1]) * 180) / Math.PI
 }
+
+export const shortAngle = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180
+
+const WALK_SPEED = 24 // map px per second = walking x10, like the replay clock
+const TURN_SECONDS = 0.3 // how fast the camera catches up with a turn
+
+export const startWalk = (line) => ({ line, walked: 0, heading: headingAt(line, 0) })
+
+// One frame of the simulated walk (no GPS in the demo). `moving` false = only finish turning.
+export function stepWalk(w, dt, moving) {
+  if (moving) w.walked = Math.min(lineLength(w.line), w.walked + WALK_SPEED * dt)
+  w.heading += shortAngle(headingAt(w.line, w.walked) - w.heading) * (1 - Math.exp(-dt / TURN_SECONDS))
+}
