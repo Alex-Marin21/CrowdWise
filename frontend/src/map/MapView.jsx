@@ -7,6 +7,9 @@ import NavCamera from './NavCamera.jsx'
 import NavScene from './NavScene.jsx'
 import EvacuationLayer from './EvacuationLayer.jsx'
 import Rain from './Rain.jsx'
+import MapLegend from './MapLegend.jsx'
+import PlacesList from './PlacesList.jsx'
+import { standCodes } from './standCodes.js'
 import { SIDE_PATHS, aroundFountains, endAtStand, walkLine } from './paths.js'
 import { freeCenter, uiInsets } from './layout.js'
 import './map.css'
@@ -111,6 +114,7 @@ function ZoomWatcher({ onZoom }) {
   useEffect(() => {
     const update = () => {
       map.getContainer().classList.toggle('zoomed-out', map.getZoom() < 0)
+      map.getContainer().classList.toggle('zoomed-in', map.getZoom() >= 1.2) // stand codes (M1, B4...) only up close
       onZoom(map.getZoom())
     }
     update()
@@ -213,6 +217,7 @@ export default function MapView({
   const text = (key) => (t ? t(key) : DEFAULT_TEXT[key])
   const zoneById = useMemo(() => Object.fromEntries(zones.map((z) => [z.id, z])), [zones])
   const standById = useMemo(() => Object.fromEntries(stands.map((s) => [s.id, s])), [stands])
+  const codes = useMemo(() => standCodes(stands), [stands]) // M1, B4... same as in the places list
   const zoneStates = state?.zones ?? []
   const me = zoneById[meZone]
   const mePosition = useMemo(() => (me ? toLatLng([me.x, me.y]) : null), [me])
@@ -412,6 +417,7 @@ export default function MapView({
                 icon={pinIcon(
                   `<div class="stand-pin ${cls}">` +
                     `<span class="badge lvl-${p.queue_level}">${dest ? '✓' : p.wait_minutes}</span>` +
+                    (codes[p.stand_id] ? `<span class="code" style="background:${codes[p.stand_id].color}">${codes[p.stand_id].code}</span>` : '') +
                     `<span class="name">${name}</span></div>`,
                 )}
                 eventHandlers={{ click: () => onStandClick?.(p.stand_id) }}
@@ -460,6 +466,12 @@ export default function MapView({
       </MapContainer>
 
       {raining && <Rain paused={!!navLine && use3d} />}
+
+      {/* ⓘ legend: hidden while navigating (the camera and the banners need the screen) */}
+      {!navLine && <MapLegend t={t} />}
+      {!navLine && (
+        <PlacesList stands={stands} codes={codes} queues={state?.queues} zoneName={zoneName} zoneById={zoneById} onPick={onStandClick} t={t} />
+      )}
 
       {map && scene.status !== 'failed' && (
         <NavScene
