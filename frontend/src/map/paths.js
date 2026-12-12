@@ -101,11 +101,19 @@ function closestOnSegment(p, [a, b]) {
 // Open squares: you can walk straight across them, up to this many px from the middle.
 const OPEN_SQUARES = { nibiru_square: 90 }
 
-// Route to a stand. If the stand is right next to the route line, step off there;
+// A stand among other containers: the route stops on the alley in front of it
+// (like Google Maps stops in front of the building) instead of cutting through
+// the containers around it. Only a stand this close to the alley gets the last step.
+const DOOR_STEP = 12
+
+// Route to a stand. If the stand is right next to the route line, stop there;
 // otherwise keep walking on the alleys from the last zone to the alley point
-// closest to the stand, and only then step off to the stand.
+// closest to the stand, and stop there.
 export function endAtStand(line, stand, zoneById) {
-  const [target, ...rest] = SIDE_PATHS[stand.id] ?? [[stand.x, stand.y]]
+  const side = SIDE_PATHS[stand.id]
+  const [target, ...rest] = side ?? [[stand.x, stand.y]]
+  // from the alley point `p`: the side path (Lidl...), or one step if the stand is right there
+  const door = (p) => (side ? [target, ...rest] : dist(p, target) <= DOOR_STEP ? [target] : [])
 
     // 0) open squares (no alleys, you just walk across): straight from the middle of the square
   const square = zoneById?.[stand.zone_id]
@@ -121,7 +129,7 @@ export function endAtStand(line, stand, zoneById) {
     const d = dist(p, target)
     if (d < best.dist) best = { dist: d, i, p }
   }
-  if (best.dist < 30 || !zoneById) return [...line.slice(0, best.i), best.p, target, ...rest]
+  if (best.dist < 30 || !zoneById) return [...line.slice(0, best.i), best.p, ...door(best.p)]
 
   // 2) walk on the alleys: leave the route at whichever point makes the whole walk shortest
   const { adj, pos, segments } = walkwayNetwork(zoneById)
@@ -163,11 +171,11 @@ export function endAtStand(line, stand, zoneById) {
     const k = key(p)
     if (d[k] !== undefined && (!leave || walked + d[k] < leave.total)) leave = { i, k, total: walked + d[k] }
   })
-  if (!leave) return [...line.slice(0, best.i), best.p, target, ...rest]
+  if (!leave) return [...line.slice(0, best.i), best.p, ...door(best.p)]
 
   const walk = []
   for (let k = next[leave.k]; k && k !== tmp; k = next[k]) walk.push(pos[k])
-  return [...line.slice(0, leave.i + 1), ...walk, att.p, target, ...rest]
+  return [...line.slice(0, leave.i + 1), ...walk, att.p, ...door(att.p)]
 }
 
 // ---------------------------------------------------------------- walking along a line

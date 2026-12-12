@@ -176,11 +176,14 @@ const STANDS = (standsFile.stands ?? standsFile).filter(
   (st) => st.x != null && STAND_STYLE[st.category] && !BIG_VENUES.has(st.id),
 )
 
+// smaller than real life, so the walking routes have room between them
+const CONTAINER_SCALE = 0.7
+
 function Container({ x, y, style, wide }) {
   const w = wide ? 22 : 16
   const h = 11
   return (
-    <g transform={`translate(${x - w / 2} ${y - h / 2})`}>
+    <g transform={`translate(${x} ${y}) scale(${CONTAINER_SCALE}) translate(${-w / 2} ${-h / 2})`}>
       <rect x="1.5" y="2.5" width={w} height={h} rx="2" fill="#000" opacity=".12" />
       <rect width={w} height={h} rx="2" fill={style.body} stroke={style.roof} strokeWidth="1.2" />
       <rect width={w} height="3.5" rx="1.5" fill={style.roof} />

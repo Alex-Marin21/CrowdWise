@@ -8,6 +8,7 @@ import state15 from '@shared/mock_state_15.json'
 import state30 from '@shared/mock_state_30.json'
 import state60 from '@shared/mock_state_60.json'
 import routeMock from '@shared/mock_route.json'
+import { evacuationPlan } from './evacuation.js'
 
 export const USE_MOCK = true
 export const API_BASE = 'http://localhost:8000'
@@ -67,6 +68,19 @@ export function getRoute(from, to, minutesAhead = 0) {
   }
   const q = new URLSearchParams({ from, to, minutes_ahead: String(minutesAhead) })
   return get(`/api/route?${q}`)
+}
+
+// Evacuation plan (Vlad's model) for an incident in `incidentZone` (or null = everyone out).
+// Live: GET /api/evacuation (PROPOSAL, not in the contract yet: same JSON as prediction/evacuation.py).
+export function getEvacuation(incidentZone, minutesAhead = 0) {
+  if (USE_MOCK) {
+    const state = mockStates[minutesAhead] ?? mockStates[0]
+    const counts = Object.fromEntries(state.zones.map((z) => [z.id, z.count]))
+    return delay({ ...evacuationPlan(zonesMock, graphMock.edges, counts, incidentZone), minutes_ahead: minutesAhead })
+  }
+  const q = new URLSearchParams({ minutes_ahead: String(minutesAhead) })
+  if (incidentZone) q.set('incident_zone', incidentZone)
+  return get(`/api/evacuation?${q}`)
 }
 
 // ---------------------------------------------------------------------------
