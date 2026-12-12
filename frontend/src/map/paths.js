@@ -98,12 +98,22 @@ function closestOnSegment(p, [a, b]) {
   return [a[0] + k * dx, a[1] + k * dy]
 }
 
+// Open squares: you can walk straight across them, up to this many px from the middle.
+const OPEN_SQUARES = { nibiru_square: 90 }
+
 // Route to a stand. If the stand is right next to the route line, step off there;
 // otherwise keep walking on the alleys from the last zone to the alley point
 // closest to the stand, and only then step off to the stand.
 export function endAtStand(line, stand, zoneById) {
   const [target, ...rest] = SIDE_PATHS[stand.id] ?? [[stand.x, stand.y]]
 
+    // 0) open squares (no alleys, you just walk across): straight from the middle of the square
+  const square = zoneById?.[stand.zone_id]
+  if (square && OPEN_SQUARES[stand.zone_id] && dist([square.x, square.y], target) <= OPEN_SQUARES[stand.zone_id]) {
+    const i = line.findIndex((p) => p[0] === square.x && p[1] === square.y)
+    if (i >= 0) return [...line.slice(0, i + 1), target, ...rest]
+  }
+  
   // 1) closest point on the route line itself
   let best = { dist: Infinity, i: 0, p: line[0] }
   for (let i = 1; i < line.length; i++) {
