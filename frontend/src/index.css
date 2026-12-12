@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-pink: #ff2d87;
+  --color-brand-purple: #7b2cf5;
+  --color-lvl-low: #22c55e;
+  --color-lvl-medium: #f59e0b;
+  --color-lvl-high: #ef4444;
+}
+
+html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #111; -webkit-tap-highlight-color: transparent; }
+
+.brand-gradient { background: linear-gradient(135deg, var(--color-brand-pink), var(--color-brand-purple)); }
+.leaflet-container { background: #f4efe4; font-family: inherit; }
+
+/* map pins (Leaflet divIcon) */
+.pin { background: none !important; border: none !important; }
+.stand-pin { display: inline-flex; align-items: center; gap: 4px; transform: translate(-12px, -12px); white-space: nowrap; }
+.stand-pin .badge { width: 24px; height: 24px; border-radius: 999px; color: #fff; font: 700 11px/24px system-ui; text-align: center; border: 2px solid #fff; box-shadow: 0 1px 4px #0004; }
+.stand-pin .name { background: #fff; border-radius: 999px; padding: 2px 8px; font: 600 11px system-ui; color: #222; box-shadow: 0 1px 4px #0003; }
+.stand-pin.selected .name { background: #ef4444; color: #fff; }
+.lvl-low { background: var(--color-lvl-low); } .lvl-medium { background: var(--color-lvl-medium); } .lvl-high { background: var(--color-lvl-high); }
+.zone-label { transform: translate(-50%, -50%); font: 600 11px system-ui; color: #555; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.zone-label.stage { background: #fff; padding: 2px 8px; border-radius: 999px; color: #222; box-shadow: 0 1px 4px #0003; text-shadow: none; }
+.zone-label.avoided { background: #ef4444; color: #fff; padding: 2px 8px; border-radius: 999px; text-shadow: none; }
+.me-pin { transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+.me-pin .dot { width: 18px; height: 18px; border-radius: 999px; background: #7b2cf5; border: 3px solid #fff; box-shadow: 0 0 0 8px #7b2cf533; }
+.me-pin .lbl { margin-top: 2px; font: 700 10px system-ui; color: #fff; background: #7b2cf5; border-radius: 999px; padding: 1px 6px; }
+
+@keyframes nudge { 0%,100% { transform: translateY(0); opacity: .6 } 50% { transform: translateY(-8px); opacity: 1 } }
+.nudge { animation: nudge 1.4s ease-in-out infinite; }
+@keyframes sheet-in { from { transform: translateY(100%) } to { transform: translateY(0) } }
+.sheet-in { animation: sheet-in .28s ease-out; }
