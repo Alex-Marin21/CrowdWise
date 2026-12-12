@@ -103,7 +103,7 @@ def evacuation(incident_zone: str | None = None, minutes_ahead: int = 0):
     from prediction.evacuation import evacuation_plan  # here: a broken module must not stop the server
 
     now = replay.clock.now()
-    counts = crowd.predictions(now)[minutes_ahead] if minutes_ahead else replay.counts_at(now)
+    counts = crowd.predictions(now, crowd.rain_forecast(now))[minutes_ahead] if minutes_ahead else crowd.counts_at(now)
     return {"time": (now + timedelta(minutes=minutes_ahead)).isoformat(), "minutes_ahead": minutes_ahead,
             **evacuation_plan(counts, incident_zone)}
 

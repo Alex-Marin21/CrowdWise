@@ -1,6 +1,7 @@
 """Zone state, predictions and alerts. Formulas: shared/contract.md section 6."""
 import json
 import logging
+import os
 import time
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -18,12 +19,16 @@ except Exception as e:  # a broken prediction module must not stop the server
     predict = None
 
 try:
-    from prediction.weather import predict_with_rain, rain_window_from_csv
+    from prediction.weather import RAMP_MIN, predict_with_rain, rain_effect, rain_window_from_csv
 except Exception as e:
     log.warning("prediction.weather not available, rain forecasts are ignored: %s", e)
-    predict_with_rain = rain_window_from_csv = None
+    predict_with_rain = rain_effect = rain_window_from_csv = None
 
 Rain = tuple[str, str]  # (start, end) of the forecast rain, local ISO strings
+
+# Invented showers for the demo, on every evening that is dry in history.csv ("" = none).
+# One every 110 min = every 11 real minutes at REPLAY_SPEED 10, so the jury sees one.
+DEMO_RAIN = os.getenv("DEMO_RAIN", "21:20-22:00,23:10-23:50,01:00-01:40,02:50-03:30")
 
 ZONES = json.loads((replay.ROOT / "shared" / "zones.json").read_text(encoding="utf-8"))["zones"]
 ZONE_IDS = {z["id"] for z in ZONES}
@@ -86,7 +91,7 @@ def predict_zone(zone_id: str, history: list[dict], minutes_ahead: int, rain: Ra
 
 def predict_all(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, int]]:
     steps = [replay.floor_step(now) - i * replay.STEP for i in range(12, -1, -1)]  # last 60 min
-    past = [(t, counts) for t in steps if (counts := replay.counts_at(t))]
+    past = [(t, counts) for t in steps if (counts := counts_at(t))]
     result = {m: {} for m in MINUTES_AHEAD if m > 0}
     for zone in ZONES:
         zid = zone["id"]
@@ -96,10 +101,43 @@ def predict_all(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, 
     return result
 
 
+def festival_day(t: datetime) -> date:
+    return (t - timedelta(hours=6)).date()  # after midnight it is still the same evening
+
+
 @lru_cache
-def rain_forecast(day: date) -> Rain | None:
-    """When it rains on a festival day (14:00-04:00): the demo's weather forecast is the `rain` column of history.csv."""
-    return rain_window_from_csv(day.isoformat()) if rain_window_from_csv else None
+def demo_showers(day: date) -> list[Rain]:
+    if not DEMO_RAIN or rain_window_from_csv is None or rain_window_from_csv(day.isoformat()):
+        return []
+
+    def at(clock: str) -> str:
+        t = datetime.fromisoformat(f"{day}T{clock}")
+        return (t if t.hour >= 6 else t + timedelta(days=1)).isoformat()
+
+    return [tuple(at(clock) for clock in shower.split("-")) for shower in DEMO_RAIN.split(",")]
+
+
+def rain_forecast(now: datetime) -> Rain | None:
+    """The rain of this evening, now or next: the `rain` column of history.csv, or the demo showers."""
+    if rain_window_from_csv is None:
+        return None
+    day = festival_day(now)
+    showers = demo_showers(day) or [rain_window_from_csv(day.isoformat())]
+    return next((r for r in showers if r and now < datetime.fromisoformat(r[1])), None)
+
+
+@lru_cache(maxsize=64)
+def _counts_at_step(t: datetime) -> dict[str, int] | None:
+    counts = replay.counts_at(t)
+    for start, end in demo_showers(festival_day(t)) if counts else []:
+        if datetime.fromisoformat(start) < t < datetime.fromisoformat(end) + timedelta(minutes=RAMP_MIN):
+            return {z: round(n * rain_effect(z, t, (start, end))) for z, n in counts.items()}
+    return counts
+
+
+def counts_at(t: datetime) -> dict[str, int] | None:
+    """People per zone at t. history.csv does not know about the demo showers: move the people here."""
+    return _counts_at_step(replay.floor_step(t))
 
 
 def is_raining(t: datetime, rain: Rain | None) -> bool:
@@ -133,10 +171,10 @@ def predictions(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, 
 
 
 def get_state(minutes_ahead: int, rain: Rain | None = None) -> dict:
-    """rain: another forecast instead of the one in the data."""
+    """rain: another forecast instead of rain_forecast()."""
     now = replay.clock.now()
-    rain = rain or rain_forecast((now - timedelta(hours=6)).date())  # after midnight it is still the same festival day
-    current = replay.counts_at(now)
+    rain = rain or rain_forecast(now)
+    current = counts_at(now)
     dry = predictions(now)
     predicted = predictions(now, rain) if rain else dry
     by_minutes = {0: current, **predicted}
@@ -144,7 +182,7 @@ def get_state(minutes_ahead: int, rain: Rain | None = None) -> dict:
     counts = by_minutes[minutes_ahead]
     if minutes_ahead == 0:
         # no data before opening time: compare with now, so the trend is "stable"
-        previous = replay.counts_at(now - timedelta(minutes=15)) or current
+        previous = counts_at(now - timedelta(minutes=15)) or current
     else:
         previous = by_minutes[PREVIOUS[minutes_ahead]]
 

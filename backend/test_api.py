@@ -14,6 +14,16 @@ client = TestClient(app, raise_server_exceptions=False)
 SHARED = replay.ROOT / "shared"
 
 
+@pytest.fixture(autouse=True)
+def no_demo_showers(monkeypatch):
+    monkeypatch.setattr(crowd, "DEMO_RAIN", "")
+    crowd.demo_showers.cache_clear()
+    crowd._counts_at_step.cache_clear()
+    yield
+    crowd.demo_showers.cache_clear()
+    crowd._counts_at_step.cache_clear()
+
+
 def freeze(monkeypatch, iso):
     monkeypatch.setattr(replay.clock, "now", lambda: datetime.fromisoformat(iso))
     monkeypatch.setattr(crowd, "_cache", {})
@@ -212,3 +222,27 @@ def test_only_one_request_computes_the_predictions(monkeypatch):
         crowd._cache[None] = (time.monotonic() - crowd.PREDICTION_TTL - 1, "old")
         assert sorted(map(str, pool.map(ask, range(8)))) == ["2"] + ["old"] * 7
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("now, minutes, raining", [
+    ("2026-07-17T21:00:00", 0, False), ("2026-07-17T21:00:00", 30, True), ("2026-07-17T21:30:00", 0, True),
+    ("2026-07-17T22:00:00", 0, False), ("2026-07-17T21:55:00", 60, False), ("2026-07-18T00:30:00", 60, True),
+    ("2026-07-18T01:10:00", 0, True), ("2026-07-18T03:45:00", 0, False), ("2026-07-21T22:30:00", 60, False),
+])
+def test_demo_showers(monkeypatch, now, minutes, raining):
+    monkeypatch.setattr(crowd, "DEMO_RAIN", "21:20-22:00,23:10-23:50,01:00-01:40")
+    freeze(monkeypatch, now)
+    assert client.get(f"/api/state?minutes_ahead={minutes}").json()["raining"] is raining
+
+
+def test_people_move_during_a_demo_shower(monkeypatch):
+    monkeypatch.setattr(crowd, "DEMO_RAIN", "21:20-22:00")
+    during, before, after = (datetime.fromisoformat(f"2026-07-17T{t}") for t in ("21:45", "21:15", "22:15"))
+    assert crowd.counts_at(during)["planet_park"] < replay.counts_at(during)["planet_park"]
+    assert crowd.counts_at(during)["food_court"] > replay.counts_at(during)["food_court"]
+    assert (crowd.counts_at(before), crowd.counts_at(after)) == (replay.counts_at(before), replay.counts_at(after))
+    freeze(monkeypatch, during.isoformat())
+    state, plan = client.get("/api/state").json(), client.get("/api/evacuation").json()
+    people = {z["id"]: z["count"] for z in state["zones"]}
+    assert people == crowd.counts_at(during)
+    assert all(z["people"] == people[z["zone_id"]] for z in plan["zones"])
