@@ -3,7 +3,7 @@ import { useSwipe } from '../hooks/useSwipe.js'
 
 const ANIMATION_DURATION = 260
 
-export default function Sheet({ children, onClose, className = '' }) {
+export default function Sheet({ children, onClose, onSwipeDown, className = '' }) {
   const [entered, setEntered] = useState(false)
   const [closing, setClosing] = useState(false)
 
@@ -28,8 +28,8 @@ export default function Sheet({ children, onClose, className = '' }) {
   }, [])
 
   // Closing animation
-  const closeSheet = () => {
-    if (!onClose || closingRef.current) return
+  const animateClose = (callback) => {
+    if (!callback || closingRef.current) return
 
     closingRef.current = true
     setClosing(true)
@@ -37,13 +37,16 @@ export default function Sheet({ children, onClose, className = '' }) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     timerRef.current = setTimeout(() => {
-      onClose()
+      callback()
     }, reducedMotion ? 0 : ANIMATION_DURATION)
   }
 
+  // Close button action
+  const closeSheet = () => animateClose(onClose)
+
   // Swipe gesture
   const { dy, handlers } = useSwipe({
-    onDown: closeSheet,
+    onDown: () => animateClose(onSwipeDown ?? onClose),
     threshold: 70,
   })
 
@@ -55,7 +58,7 @@ export default function Sheet({ children, onClose, className = '' }) {
 
   return (
     <div
-      className={`absolute inset-x-0 bottom-0 z-[1000] rounded-t-3xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.15)] ${
+      className={`crowdwise-side-panel absolute inset-x-0 bottom-0 z-[1000] rounded-t-3xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.15)] ${
         dragging
           ? 'transition-none'
           : 'transition-transform duration-[260ms] ease-out motion-reduce:transition-none'
@@ -64,7 +67,7 @@ export default function Sheet({ children, onClose, className = '' }) {
     >
 
       {/* Drag handle */}
-      <div {...(onClose ? handlers : {})} className="flex cursor-grab select-none justify-center pt-2 pb-3 active:cursor-grabbing">
+      <div {...(onSwipeDown || onClose ? handlers : {})} className="flex shrink-0 cursor-grab select-none justify-center pt-2 pb-3 active:cursor-grabbing">
 
         <div className="h-1.5 w-10 rounded-full bg-gray-300" />
 
@@ -72,13 +75,13 @@ export default function Sheet({ children, onClose, className = '' }) {
 
       {/* Close button */}
       {onClose && (
-        <button onClick={closeSheet} disabled={closing} className="absolute top-3 right-4 grid h-8 w-8 place-items-center rounded-full bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 active:scale-95" aria-label="close">
+        <button onClick={closeSheet} disabled={closing} className="absolute top-3 right-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 active:scale-95" aria-label="close">
           ✕
         </button>
       )}
 
-      {/* Sheet content */}
-      <div className="px-4">
+      {/* Scrollable sheet content in landscape */}
+      <div className="crowdwise-sheet-content px-4">
         {children}
       </div>
 

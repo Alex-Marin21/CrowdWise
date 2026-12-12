@@ -55,3 +55,161 @@ body {
 .sheet-in {
   animation: sheet-in .28s ease-out;
 }
+
+/* Mobile landscape layout */
+@media (orientation: landscape) and (max-height: 600px) {
+
+  /* Full-width application */
+  .crowdwise-app {
+    --side-panel-width: clamp(280px, 42%, 400px);
+
+    max-width: none;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Reserve map space when a panel is open */
+  .crowdwise-app:has(.crowdwise-side-panel) .crowdwise-map-area {
+    right: var(--side-panel-width);
+  }
+
+  /* Right-side panels */
+  .crowdwise-side-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+
+    width: var(--side-panel-width);
+    height: 100%;
+    max-height: 100%;
+
+    display: flex;
+    flex-direction: column;
+
+    border-radius: 24px 0 0 24px;
+    overflow: hidden;
+  }
+
+  /* Keep the drag handle visible */
+  .crowdwise-side-panel > :first-child {
+    flex-shrink: 0;
+  }
+
+  /* Scrollable panel content */
+  .crowdwise-sheet-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .crowdwise-sheet-content::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Home menu cards */
+  .crowdwise-home-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Compact search bar */
+  .crowdwise-topbar {
+    padding-inline: 8px;
+  }
+
+  .crowdwise-search-input {
+    padding-block: 10px;
+    font-size: 16px;
+  }
+
+  /* Wider search results and recent searches */
+  .crowdwise-search-dropdown {
+    left: 0;
+    right: auto;
+    width: calc(100% + 104px);
+    max-height: min(65dvh, calc(100dvh - 76px));
+    overscroll-behavior: contain;
+  }
+
+  /* Compact navigation instructions */
+  .crowdwise-nav-banner {
+    padding-inline: 8px;
+  }
+
+  .crowdwise-nav-card {
+    padding: 10px 12px;
+    border-radius: 20px;
+  }
+
+  .crowdwise-nav-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+  }
+
+  .crowdwise-nav-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .crowdwise-nav-distance {
+    font-size: 20px;
+  }
+
+  .crowdwise-nav-direction {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  .crowdwise-nav-destination {
+    margin-top: 6px;
+    padding-top: 6px;
+    font-size: 12px;
+  }
+
+  .crowdwise-nav-queue {
+    margin-top: 6px;
+    padding-block: 5px;
+  }
+
+  .crowdwise-nav-summary {
+    flex-wrap: wrap;
+  }
+
+  /* Landscape welcome screen */
+  .crowdwise-intro {
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+
+  .crowdwise-intro-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  .crowdwise-intro-logo {
+    width: 88px;
+    height: 88px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+
+  .crowdwise-intro-copy {
+    min-width: 0;
+    text-align: left;
+  }
+
+  .crowdwise-intro-alert {
+    margin-top: 12px;
+  }
+
+  .crowdwise-intro-swipe svg {
+    width: 26px;
+    height: 26px;
+  }
+}
