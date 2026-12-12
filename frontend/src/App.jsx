@@ -101,7 +101,6 @@ export default function App() {
     const s = standById[id]
     if (!s) return
 
-    setCategory(s.category)
     setAlertsOpen(false)
     setPanel({ type: 'stand', id })
   }
