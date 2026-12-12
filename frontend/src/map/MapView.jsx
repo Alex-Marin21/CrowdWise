@@ -6,6 +6,7 @@ import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
 import NavScene from './NavScene.jsx'
 import Rain from './Rain.jsx'
+import EvacuationLayer from './EvacuationLayer.jsx'
 import { SIDE_PATHS, aroundFountains, endAtStand, walkLine } from './paths.js'
 import { freeCenter, uiInsets } from './layout.js'
 import './map.css'
@@ -177,6 +178,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  *  selectedStandId      – highlighted stand
  *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
  *  preview              – true: only show the route (dashed, no camera); false: navigate it
+ *  evacuation           – GET /api/evacuation plan (useEvacuation): shows the way out, gates, incident
  *  onZoneClick(id), onStandClick(id)
  *  t(key)               – optional translate function from the UI
  *                         (zones.<id>, status.you, nav.avoided_label, nav.recenter, map.destination)
@@ -193,6 +195,7 @@ export default function MapView({
   onStandClick,
   t,
   preview = false,
+  evacuation = null,
 }) {
   const [zoom, setZoom] = useState(START_ZOOM)
   const [following, setFollowing] = useState(true) // navigation camera behind "You"
@@ -266,7 +269,7 @@ export default function MapView({
   const navKey = !preview && points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
   const previewLine = preview && points?.length > 1 ? points.map(toLatLng) : null
   const previewing = useRef(false)
-  previewing.current = !!previewLine
+  previewing.current = !!previewLine || !!evacuation
   // The server always routes from the start zone, so keep the first line while you walk:
   // a new one (reloaded every 10 s) could pull "You" to another alley.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -439,6 +442,7 @@ export default function MapView({
         {navLine && !use3d && (
           <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} walk={walk} />
         )}
+        {evacuation && <EvacuationLayer plan={evacuation} meZone={meZone} zoneById={zoneById} toLatLng={toLatLng} t={t} />}
         <CenterOnYou home={me} navigating={!!navLine} previewing={previewing} />
         <FitPreview line={previewLine} />
         <SizeWatcher />
