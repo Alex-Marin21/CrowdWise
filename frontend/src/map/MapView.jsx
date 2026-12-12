@@ -356,8 +356,8 @@ export default function MapView({
         {/* background: our drawn map, or the official image (washed out, see .base-map in map.css) */}
         {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
 
-        {/* crowd heat: one soft blob per zone, colored by the server's level */}
-        <SVGOverlay bounds={bounds} interactive attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
+        {/* crowd heat: one soft blob per zone, colored by the server's level (decoration only: taps go through) */}
+        <SVGOverlay bounds={bounds} attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
           <defs>
             {Object.entries(GRADIENTS).map(([lvl, [color, alpha]]) => (
               <radialGradient key={lvl} id={`heat-${lvl}`}>
@@ -377,8 +377,7 @@ export default function MapView({
                 cy={z.y}
                 r={heatRadius(z, zs.density)}
                 fill={`url(#heat-${zs.level})`}
-                style={{ cursor: 'pointer', transition: 'r .6s' }}
-                onClick={() => onZoneClick?.(zs.id)}
+                style={{ transition: 'r .6s', pointerEvents: 'none' }}
               />
             )
           })}
