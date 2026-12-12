@@ -39,7 +39,7 @@ export default function AlertsSheet({ state, standById, onClose, onAlertClick, o
           <Icon size={21} />
         </span>
 
-        <span className="flex-1">
+        <span className="min-w-0 flex-1">
           <span className={`block text-sm font-bold ${now ? 'text-red-700' : 'text-amber-700'}`}>
             {alertText(t, a, zone)}
           </span>
@@ -58,10 +58,12 @@ export default function AlertsSheet({ state, standById, onClose, onAlertClick, o
 
   return (
     <div
-      className="sheet-in absolute inset-x-0 bottom-0 z-[1500] flex max-h-[88%] flex-col rounded-t-3xl bg-white shadow-2xl"
+      className="crowdwise-side-panel sheet-in absolute inset-x-0 bottom-0 z-[1500] flex max-h-[88%] flex-col rounded-t-3xl bg-white shadow-2xl"
       style={{ transform: dy > 0 ? `translateY(${dy}px)` : undefined, paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
     >
-      <div {...handlers} className="cursor-grab px-5 pt-2 pb-3">
+
+      {/* Alerts header */}
+      <div {...handlers} className="shrink-0 cursor-grab select-none px-5 pt-2 pb-3">
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300" />
 
         <div className="flex items-center justify-between">
@@ -77,7 +79,8 @@ export default function AlertsSheet({ state, standById, onClose, onAlertClick, o
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5">
+      {/* Scrollable alerts content */}
+      <div className="crowdwise-sheet-content min-h-0 flex-1 space-y-3 overflow-y-auto px-5">
 
         {alerts.length === 0 && (
           <div className="flex flex-col items-center gap-2 rounded-2xl bg-green-50 p-5 text-center text-green-700">
@@ -122,7 +125,7 @@ export default function AlertsSheet({ state, standById, onClose, onAlertClick, o
                 onClick={() => onStandClick(q.stand_id)}
                 className="flex w-full items-center justify-between gap-2 rounded-2xl border border-green-100 bg-green-50 p-3 text-left transition hover:bg-green-100 active:scale-[0.98]"
               >
-                <span>
+                <span className="min-w-0">
                   <span className="block font-bold text-gray-900">
                     {standById[q.stand_id].name}
                   </span>
@@ -141,7 +144,8 @@ export default function AlertsSheet({ state, standById, onClose, onAlertClick, o
         )}
       </div>
 
-      <div className="px-5 pt-4">
+      {/* Fixed bottom actions */}
+      <div className="shrink-0 px-5 pt-4">
         <button onClick={onClose} className="brand-gradient flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-bold text-white shadow-lg transition active:scale-[0.98]">
           <Map size={19} />
           {t('alerts.open_map')}
@@ -151,6 +155,7 @@ export default function AlertsSheet({ state, standById, onClose, onAlertClick, o
           {t('alerts.swipe_down')}
         </p>
       </div>
+
     </div>
   )
 }

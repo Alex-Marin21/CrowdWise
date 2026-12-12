@@ -1,5 +1,7 @@
-import { Footprints, Hourglass, Clock, Sparkles, Navigation, CircleCheck } from 'lucide-react'
+import { useState } from 'react'
+import { Footprints, Hourglass, Clock, Sparkles, Navigation, CircleCheck, ChevronUp } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext.jsx'
+import { useSwipe } from '../hooks/useSwipe.js'
 import Sheet from './Sheet.jsx'
 import Stat from './Stat.jsx'
 
@@ -18,14 +20,40 @@ const QUEUE_DOTS = {
 // Selected stand and faster alternatives
 export default function StandSheet({ item, alternatives, onGo, onClose }) {
   const { t } = useI18n()
+  const [collapsed, setCollapsed] = useState(false)
+
+  const { dy, handlers } = useSwipe({
+    onUp: () => setCollapsed(false),
+    threshold: 35,
+  })
 
   if (!item) return null
 
   const { stand, queue, walk, total } = item
   const long = queue?.queue_level === 'high'
 
+  // Collapsed stand details
+  if (collapsed) {
+    return (
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] flex justify-center" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+
+        <button
+          {...handlers}
+          onClick={() => setCollapsed(false)}
+          style={{ ...handlers.style, transform: `translateY(${Math.min(0, dy)}px)` }}
+          className="brand-gradient pointer-events-auto flex cursor-grab select-none items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-white shadow-lg active:cursor-grabbing"
+          aria-expanded={false}
+        >
+          <ChevronUp size={18} />
+          {t('nav.show_details')}
+        </button>
+
+      </div>
+    )
+  }
+
   return (
-    <Sheet onClose={onClose}>
+    <Sheet onClose={onClose} onSwipeDown={() => setCollapsed(true)}>
 
       {/* Stand information */}
       <h2 className="pr-10 text-xl font-extrabold">
@@ -113,6 +141,7 @@ export default function StandSheet({ item, alternatives, onGo, onClose }) {
       >
         {t('zone.take_me')}
       </button>
+
     </Sheet>
   )
 }
