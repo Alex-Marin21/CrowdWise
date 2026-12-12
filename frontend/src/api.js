@@ -72,15 +72,21 @@ export function getRoute(from, to, minutesAhead = 0) {
 
 // Evacuation plan (Vlad's model) for an incident in `incidentZone` (or null = everyone out).
 // Live: GET /api/evacuation (PROPOSAL, not in the contract yet: same JSON as prediction/evacuation.py).
+// Evacuation plan (Vlad's model) for an incident in `incidentZone` (or null = everyone out).
+// Server first (GET /api/evacuation, PROPOSAL: same JSON as prediction/evacuation.py).
+// No server endpoint yet / it fails → the same model computed here, from /api/state (backup only).
+const localEvacuation = (state, incidentZone, minutesAhead) => {
+  const counts = Object.fromEntries(state.zones.map((z) => [z.id, z.count]))
+  return { ...evacuationPlan(zonesMock, graphMock.edges, counts, incidentZone), minutes_ahead: minutesAhead }
+}
+
 export function getEvacuation(incidentZone, minutesAhead = 0) {
-  if (USE_MOCK) {
-    const state = mockStates[minutesAhead] ?? mockStates[0]
-    const counts = Object.fromEntries(state.zones.map((z) => [z.id, z.count]))
-    return delay({ ...evacuationPlan(zonesMock, graphMock.edges, counts, incidentZone), minutes_ahead: minutesAhead })
-  }
+  if (USE_MOCK) return delay(localEvacuation(mockStates[minutesAhead] ?? mockStates[0], incidentZone, minutesAhead))
   const q = new URLSearchParams({ minutes_ahead: String(minutesAhead) })
   if (incidentZone) q.set('incident_zone', incidentZone)
-  return get(`/api/evacuation?${q}`)
+  return get(`/api/evacuation?${q}`).catch(() =>
+    getState(minutesAhead).then((s) => localEvacuation(s, incidentZone, minutesAhead)),
+  )
 }
 
 // ---------------------------------------------------------------------------
