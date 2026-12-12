@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LocateFixed } from 'lucide-react'
+import { LoaderCircle, LocateFixed, RotateCw } from 'lucide-react'
 import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
 import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
@@ -25,6 +25,7 @@ const GRADIENTS = {
 const ROUTE_COLOR = '#d6158c' // NIBIRU pink
 const USE_OFFICIAL_MAP = false // true = official NIBIRU image, false = our drawn map (BaseMap.jsx)
 const NAMED_PINS = 6 // stand names shown only for the fastest ones (+ selected), like the design
+const TRIES_3D = 4 // then navigation stays on the flat map
 const START_ZOOM = 0 // zoom when the app opens
 const GROUP_BELOW = -0.25 // zoomed out more than this → one pin per zone instead of every stand
 
@@ -152,7 +153,7 @@ const DestinationPin = ({ name }) => (
 )
 
 // Default texts until Maria's i18n is plugged in through the `t` prop.
-const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center' }
+const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center', 'nav.loading_3d': 'Loading 3D…', 'nav.retry_3d': 'No 3D · try again' }
 const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 
 /**
@@ -186,7 +187,8 @@ export default function MapView({
   // draws the route far outside the screen too: the tilted camera sees more than the flat map
   const [renderer] = useState(() => L.svg({ padding: 3 }))
   const [map, setMap] = useState(null)
-  const [scene, setScene] = useState('loading') // 3D map: loading | ready | failed (then navigation uses the flat map)
+  // 3D map: loading | ready | failed. Not ready = navigation uses the flat map and switches by itself later.
+  const [scene, setScene] = useState({ status: 'loading', attempt: 0 })
   const walk = useRef(null) // progress of the simulated walk
   const meMarker = useRef(null)
   const puck = useRef(null)
@@ -259,7 +261,7 @@ export default function MapView({
   const routeLine = navLine?.map(toLatLng)
   useEffect(() => setFollowing(true), [navKey])
 
-  const use3d = scene === 'ready'
+  const use3d = scene.status === 'ready'
   const heat = useMemo(
     () =>
       zoneStates
@@ -439,8 +441,10 @@ export default function MapView({
         ))}
       </MapContainer>
 
-      {map && scene !== 'failed' && (
+      {map && scene.status !== 'failed' && (
         <NavScene
+          key={scene.attempt}
+          attempt={scene.attempt}
           map={map}
           mapHeight={H}
           line={use3d ? navLine : null}
@@ -450,8 +454,10 @@ export default function MapView({
           routeColor={ROUTE_COLOR}
           walk={walk}
           youLabel={text('status.you')}
-          onReady={() => setScene('ready')}
-          onFail={() => setScene('failed')}
+          onReady={() => setScene((s) => ({ ...s, status: 'ready' }))}
+          onFail={(reason) =>
+            setScene((s) => ({ status: s.attempt < (reason === 'stopped' ? 12 : TRIES_3D - 1) ? 'loading' : 'failed', attempt: s.attempt + 1, reason }))
+          }
           onGrab={() => setFollowing(false)}
         />
       )}
@@ -477,6 +483,21 @@ export default function MapView({
             </div>
           </div>
         </>
+      )}
+      {navLine && scene.status === 'loading' && (
+        <div className="absolute top-[30%] left-3 z-[900] flex items-center gap-2 rounded-full bg-white/90 px-3 py-2 text-xs font-bold text-brand-purple shadow-lg">
+          <LoaderCircle size={14} className="animate-spin" />
+          {text('nav.loading_3d')}
+        </div>
+      )}
+      {navLine && scene.status === 'failed' && (
+        <button
+          onClick={() => setScene({ status: 'loading', attempt: 0 })}
+          className="absolute top-[30%] left-3 z-[900] flex items-center gap-2 rounded-full bg-white/90 px-3 py-2 text-xs font-bold text-brand-purple shadow-lg transition active:scale-95"
+        >
+          <RotateCw size={14} />
+          {text('nav.retry_3d')} ({scene.reason})
+        </button>
       )}
       {navLine && !following && (
         <button

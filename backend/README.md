@@ -23,3 +23,19 @@ Interactive docs: http://localhost:8000/docs
 
 Data is read directly from `shared/` and `nibiru/data/`, not from copies.
 If `prediction/predict.py` is missing or fails, predictions are flat (the current value).
+
+## New, not in the contract yet
+
+**Evacuation plan** (`prediction/evacuation.py`): `GET /api/evacuation?incident_zone=nibiru_arena&minutes_ahead=0`
+
+- `incident_zone` (optional): nobody is sent through it; if it is a gate, that gate is closed. `minutes_ahead`: 0, 15, 30 or 60.
+- Answer: `time`, `minutes_ahead`, `incident_zone`, `total_people`, `total_minutes`, `target_minutes`, `risk` (`ok` / `high`),
+  `gates[]` (`gate`, `people`, `share`, `flow_per_min`, `clear_minutes`), `cut_off[]` (zones with no way out),
+  `zones[]` (`zone_id`, `people`, `gate`, `path`, `walk_minutes`, `evacuation_minutes`).
+
+**Rain forecast** (`prediction/weather.py`): `GET /api/state?minutes_ahead=30&rain_start=2026-07-17T23:40:00&rain_end=2026-07-18T01:30:00`
+
+- Same answer as without rain, but the predictions take the rain into account. Without the two parameters nothing changes.
+- With `minutes_ahead=0`, zones that turn red in 30 min only because of the rain get an alert of type `rain_crowding`
+  (`message_key`: `alert.rain_crowding`, not in `en.json` / `ro.json` yet).
+- Error: 400 `invalid_rain` if one of the two is missing, is not a local time, or the start is not before the end.

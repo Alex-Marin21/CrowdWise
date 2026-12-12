@@ -1,6 +1,10 @@
 fastapi
 uvicorn
 networkx
+# prediction/ (without these the server runs, but with flat predictions and no evacuation plan)
+pandas>=2.0
+numpy>=1.24
+scikit-learn>=1.3
 # tests
 pytest
 httpx

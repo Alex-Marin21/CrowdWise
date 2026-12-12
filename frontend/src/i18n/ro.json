@@ -60,6 +60,8 @@
   "nav.avoiding": "Ocolești zona aglomerată",
   "nav.done": "Gata",
   "nav.recenter": "Recentrează",
+  "nav.loading_3d": "Se încarcă 3D…",
+  "nav.retry_3d": "Fără 3D · reîncearcă",
   "nav.stop": "Stop",
   "nav.avoided_label": "Plin · ocolit",
   "nav.show_details": "Detalii traseu",
