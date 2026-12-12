@@ -89,3 +89,5 @@
 .nav-puck .beam { position: absolute; left: -45px; bottom: 0; width: 90px; height: 95px;
   background: radial-gradient(ellipse at 50% 100%, rgba(214, 21, 140, .55), transparent 70%);
   clip-path: polygon(50% 100%, 0 0, 100% 0); }
+/* invisible tap area over a letter (A, B, J...) */
+.letter-hit { width: 36px; height: 36px; border-radius: 50%; transform: translate(-50%, -50%); cursor: pointer; }

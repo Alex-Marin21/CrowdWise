@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LocateFixed } from 'lucide-react'
 import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
-import BaseMap, { CANVAS } from './BaseMap.jsx'
+import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
 import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
 import './map.css'
@@ -316,6 +316,15 @@ export default function MapView({
         <CenterOnYou home={me} navigating={!!navLine} />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
+              {/* letters (A, B, J...) are drawn on the map: an invisible tap area opens their zone */}
+      {LETTER_SPOTS.map(({ zone, at }) => (
+        <Marker
+          key={`hit-${zone}-${at}`}
+          position={toLatLng(at)}
+          icon={pinIcon('<div class="letter-hit" role="button"></div>')}
+          eventHandlers={{ click: () => onZoneClick?.(zone) }}
+        />
+      ))}
       </MapContainer>
 
       {navLine && following && (

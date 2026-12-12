@@ -70,6 +70,12 @@ const LETTERS = {
   planet_park: 'G', nibiru_square: 'V', roller_rink: 'Q', sports_courts: 'P',
 }
 
+// where each letter sits + which zone it opens when tapped (used by MapView)
+export const LETTER_SPOTS = [
+  ...Object.keys(LETTERS).map((id) => ({ zone: id, at: LETTER_AT[id] ?? [ZONE[id].x, ZONE[id].y] })),
+  { zone: 'planet_park', at: [1203, 600] }, // J = zip line, part of Planet park in zones.json
+]
+
 // planets of Planet park (x, y, r, base, stripe, ring)
 const PLANETS = [
   [905, 624, 30, '#f2a43a', '#d9531e', false],
