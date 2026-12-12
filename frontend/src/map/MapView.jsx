@@ -53,6 +53,18 @@ function CenterOnYou({ home, navigating }) {
   return null
 }
 
+// Route preview (before "Take me"): move the map so the whole route is visible.
+function FitPreview({ line }) {
+  const map = useMap()
+  const key = line ? JSON.stringify(line) : null
+  useEffect(() => {
+    if (!line || line.length < 2) return
+    map.flyToBounds(L.latLngBounds(line), { paddingTopLeft: [30, 150], paddingBottomRight: [30, 340], maxZoom: 0.75, duration: 0.6 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return null
+}
+
 // Tells MapView the current zoom; also hides small names when zoomed out.
 function ZoomWatcher({ onZoom }) {
   const map = useMap()
@@ -118,6 +130,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  *  meZone               – zone id where "You" is shown
  *  selectedStandId      – highlighted stand
  *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
+ *  preview              – true: only show the route (dashed, no camera); false: navigate it
  *  onZoneClick(id), onStandClick(id)
  *  t(key)               – optional translate function from the UI
  *                         (zones.<id>, status.you, nav.avoided_label, nav.recenter, map.destination)
@@ -133,6 +146,7 @@ export default function MapView({
   onZoneClick,
   onStandClick,
   t,
+  preview = false,
 }) {
   const [zoom, setZoom] = useState(START_ZOOM)
   const [following, setFollowing] = useState(true) // navigation camera behind "You"
@@ -184,7 +198,8 @@ export default function MapView({
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
   const line = route?.path ? walkLine(route.path, zoneById) : null
   const points = line?.length && isDestination ? endAtStand(line, selected, zoneById) : line
-  const navKey = points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
+  const navKey = !preview && points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
+  const previewLine = preview && points?.length > 1 ? points.map(toLatLng) : null
   // The server always routes from the start zone, so keep the first line while you walk:
   // a new one (reloaded every 10 s) could pull "You" to another alley.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -269,6 +284,14 @@ export default function MapView({
           </>
         )}
 
+        {/* route preview: thinner, dashed, no camera — navigation starts with "Take me" */}
+        {previewLine && (
+          <>
+            <Polyline positions={previewLine} pathOptions={{ color: '#fff', weight: 10, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={previewLine} pathOptions={{ color: ROUTE_COLOR, weight: 5, opacity: 0.85, dashArray: '10 9', lineCap: 'round', lineJoin: 'round' }} />
+          </>
+        )}
+
         {grouped ? (
           <ZoneGroups groups={groups} zoneName={zoneName} />
         ) : (
@@ -314,17 +337,18 @@ export default function MapView({
 
         {navLine && <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} />}
         <CenterOnYou home={me} navigating={!!navLine} />
+        <FitPreview line={previewLine} />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
-              {/* letters (A, B, J...) are drawn on the map: an invisible tap area opens their zone */}
-      {LETTER_SPOTS.map(({ zone, at }) => (
-        <Marker
-          key={`hit-${zone}-${at}`}
-          position={toLatLng(at)}
-          icon={pinIcon('<div class="letter-hit" role="button"></div>')}
-          eventHandlers={{ click: () => onZoneClick?.(zone) }}
-        />
-      ))}
+        {/* letters (A, B, J...) are drawn on the map: an invisible tap area opens their zone */}
+        {LETTER_SPOTS.map(({ zone, at }) => (
+          <Marker
+            key={`hit-${zone}-${at}`}
+            position={toLatLng(at)}
+            icon={pinIcon('<div class="letter-hit" role="button"></div>')}
+            eventHandlers={{ click: () => onZoneClick?.(zone) }}
+          />
+        ))}
       </MapContainer>
 
       {navLine && following && (
