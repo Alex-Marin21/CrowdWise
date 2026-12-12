@@ -6,7 +6,6 @@ import { uiInsets } from './layout.js'
 
 // Evacuation mode on the map (plan = GET /api/evacuation, Vlad's model):
 //  - the incident zone: red, pulsing, nobody walks through it
-//  - every zone's way out: thin green arrows-lines to its gate
 //  - YOUR way out: thick green line, from "You" to your gate
 //  - the gates: EXIT + how many people go there + when it is clear
 const EVAC_COLOR = '#16a34a'
@@ -14,7 +13,7 @@ const DEFAULT_TEXT = { 'evac.exit': 'EXIT', 'evac.your_exit': 'Your exit', 'evac
 
 const icon = (html) => L.divIcon({ className: 'pin', html, iconSize: [0, 0] })
 
-export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t }) {
+export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t, navigating = false }) {
   const map = useMap()
   const text = (k) => (t ? t(k) : DEFAULT_TEXT[k])
   const line = (path) => aroundFountains(path.length > 1 ? walkLine(path, zoneById) : null, zoneById)
@@ -31,7 +30,7 @@ export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t })
 
   // show your whole way out in the free part of the screen (again after a rotation)
   useEffect(() => {
-    if (!myLine) return
+    if (!myLine || navigating) return // while navigating the camera follows you
     const fit = (animate) => {
       const i = uiInsets(map.getContainer())
       const opts = {
@@ -49,25 +48,11 @@ export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t })
     map.on('resize', onResize)
     return () => map.off('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, navigating])
 
   const incident = zoneById[plan.incident_zone]
   return (
     <>
-      {/* everybody's way out (thin) */}
-      {plan.zones
-        .filter((z) => z.zone_id !== meZone && z.path.length > 1)
-        .map((z) => {
-          const pts = line(z.path)
-          return pts ? (
-            <Polyline
-              key={`evac-${z.zone_id}`}
-              positions={pts.map(toLatLng)}
-              pathOptions={{ color: EVAC_COLOR, weight: 4, opacity: 0.45, dashArray: '2 10', lineCap: 'round', className: 'evac-flow' }}
-            />
-          ) : null
-        })}
-
       {/* your way out (thick) */}
       {myLine && (
         <>
