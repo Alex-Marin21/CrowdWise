@@ -24,7 +24,72 @@ body {
   background: linear-gradient(135deg, var(--color-brand-pink), var(--color-brand-purple));
 }
 
-/* Intro screen animation */
+/* Intro screen background */
+.crowdwise-intro {
+  padding-top: max(6.5dvh, calc(env(safe-area-inset-top) + 12px));
+  padding-bottom: max(4.5dvh, calc(env(safe-area-inset-bottom) + 12px));
+  background: #0e0d16;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* Animated background glows */
+.crowdwise-intro::before,
+.crowdwise-intro::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  width: 100%;
+  height: 45%;
+}
+
+/* Pink glow */
+.crowdwise-intro::before {
+  top: -15%;
+  left: -35%;
+  background: radial-gradient(ellipse at center, #88235c 0%, transparent 72%);
+  animation: glow-pulse 4s ease-in-out infinite;
+}
+
+/* Purple glow */
+.crowdwise-intro::after {
+  bottom: -20%;
+  right: -30%;
+  background: radial-gradient(ellipse at center, #482b85 0%, transparent 74%);
+  animation: glow-pulse 5s ease-in-out infinite;
+  animation-delay: -3s;
+}
+
+/* Smooth breathing animation */
+@keyframes glow-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+
+  50% {
+    transform: scale(1.6);
+    opacity: 1;
+  }
+}
+
+/* Intro screen logo */
+.crowdwise-intro-logo {
+  width: clamp(94px, 20dvh, 165px);
+  margin-bottom: clamp(14px, 4.5dvh, 38px);
+}
+
+.crowdwise-intro-title {
+  font-size: clamp(2.15rem, 8.5vmin, 3.75rem);
+  line-height: 1;
+}
+
+.crowdwise-intro-alert {
+  margin-top: clamp(14px, 3.5dvh, 28px);
+}
+
+/* Intro screen arrow animation */
 @keyframes nudge {
   0%, 100% {
     transform: translateY(0);
@@ -56,47 +121,42 @@ body {
   animation: sheet-in .28s ease-out;
 }
 
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .crowdwise-intro::before,
+  .crowdwise-intro::after {
+    animation: none;
+  }
+}
+
 /* Mobile landscape layout */
 @media (orientation: landscape) and (max-height: 600px) {
-
-  /* Full-width application */
   .crowdwise-app {
     --side-panel-width: clamp(280px, 42%, 400px);
-
     max-width: none;
     width: 100%;
     height: 100%;
   }
 
-  /* Reserve map space when a panel is open */
   .crowdwise-app:has(.crowdwise-side-panel) .crowdwise-map-area {
     right: var(--side-panel-width);
   }
 
-  /* Right-side panels */
   .crowdwise-side-panel {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: auto;
-
+    inset: 0 0 0 auto;
     width: var(--side-panel-width);
     height: 100%;
     max-height: 100%;
-
     display: flex;
     flex-direction: column;
-
     border-radius: 24px 0 0 24px;
     overflow: hidden;
   }
 
-  /* Keep the drag handle visible */
   .crowdwise-side-panel > :first-child {
     flex-shrink: 0;
   }
 
-  /* Scrollable panel content */
   .crowdwise-sheet-content {
     flex: 1;
     min-height: 0;
@@ -109,12 +169,10 @@ body {
     display: none;
   }
 
-  /* Home menu cards */
   .crowdwise-home-actions {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Compact search bar */
   .crowdwise-topbar {
     padding-inline: 8px;
   }
@@ -124,7 +182,6 @@ body {
     font-size: 16px;
   }
 
-  /* Wider search results and recent searches */
   .crowdwise-search-dropdown {
     left: 0;
     right: auto;
@@ -133,7 +190,7 @@ body {
     overscroll-behavior: contain;
   }
 
-  /* Compact navigation instructions */
+  /* Navigation banner */
   .crowdwise-nav-banner {
     left: 0;
     right: auto;
@@ -183,23 +240,24 @@ body {
     flex-wrap: wrap;
   }
 
-  /* Landscape welcome screen */
+  /* Landscape intro screen */
   .crowdwise-intro {
     padding-top: max(12px, env(safe-area-inset-top));
     padding-bottom: max(12px, env(safe-area-inset-bottom));
-    gap: 12px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    row-gap: 12px;
   }
 
   .crowdwise-intro-main {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 24px;
+    gap: clamp(12px, 4vw, 36px);
   }
 
   .crowdwise-intro-logo {
-    width: 88px;
-    height: 88px;
+    width: clamp(88px, 32dvh, 165px);
     margin: 0;
     flex-shrink: 0;
   }
@@ -214,7 +272,7 @@ body {
   }
 
   .crowdwise-intro-swipe svg {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
 }
