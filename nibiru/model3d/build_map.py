@@ -367,9 +367,57 @@ def umbrella(x, y, r, h, mats):
     cone(x, y, r, h - r * 0.35, h + r * 0.15, mats, n=8)
 
 
+STAND_SCALE = 0.7  # like CONTAINER_SCALE in BaseMap.jsx: leaves room for the walking routes
+WALK_GAP = 4  # free px between a walking route and a container
+
+
+def walk_lines():
+    """The lines of the walking routes: the alleys, and around the fountain instead of through it (paths.js)."""
+    x, y, r = ZONE["nibiru_square"]["x"], ZONE["nibiru_square"]["y"], 54
+    lines = list(DATA["ALLEYS"]) + [[(x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))) for a in range(0, 361, 10)]]
+    lines.append([(1428, 464), (1480, 525)])  # past the square, from the food court to the east
+    for px, py in ((1428, 464), (1480, 525), (1487, 562), (1385, 612)):  # the ways onto the circle
+        d = math.dist((px, py), (x, y))
+        lines.append([(px, py), (x + (px - x) * r / d, y + (py - y) * r / d)])
+    return lines
+
+
+def stand_spots(sizes):
+    """Where to draw every container: on its 2D point, or the shortest step aside if it blocks an alley."""
+    walk = []  # a point every px
+    for line in walk_lines():
+        for a, b in zip(line, line[1:]):
+            n = max(1, round(math.dist(a, b)))
+            walk += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
+    walk = np.array(walk)
+    awning = 4.5 * STAND_SCALE  # south side
+    spots = [(s["x"], s["y"]) for s in DATA["STANDS"]]
+    steps = sorted(((r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for r in np.arange(0.5, 24, 0.5)
+                    for a in range(0, 360, 15)), key=lambda q: math.hypot(*q))
+
+    def free(x, y, w, h):
+        dx = np.abs(walk[:, 0] - x) - w / 2
+        dy = np.maximum(y - h / 2 - walk[:, 1], walk[:, 1] - (y + h / 2 + awning))
+        return np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)).min() >= WALK_GAP
+
+    for i, (w, h) in enumerate(sizes):
+        x, y = spots[i]
+        if free(x, y, w, h):
+            continue
+        for dx, dy in steps:
+            p = (x + dx, y + dy)
+            if free(*p, w, h) and all(abs(p[0] - q[0]) >= (w + a) / 2 + 0.5 or abs(p[1] - q[1]) >= (h + b) / 2 + 0.5
+                                      for j, (q, (a, b)) in enumerate(zip(spots, sizes)) if j != i):
+                spots[i] = p
+                break
+        else:
+            print("no free place next to the alley:", DATA["STANDS"][i]["id"])
+    return spots
+
+
 def stand_sizes():
     """Width and depth of every container: as in 2D, but smaller where two stands are too close."""
-    sizes = [[22 if s["category"] in ("nightlife", "shopping") else 16, 11] for s in DATA["STANDS"]]
+    sizes = [[STAND_SCALE * (22 if s["category"] in ("nightlife", "shopping") else 16), STAND_SCALE * 11] for s in DATA["STANDS"]]
     spots = [(s["x"], s["y"]) for s in DATA["STANDS"]]
     for _ in range(60):
         for i in range(len(spots)):
@@ -388,16 +436,17 @@ def stand_sizes():
 def container(x, y, w, h, style):
     """Food / drinks / shop container with a striped awning over the window (south side, as in 2D)."""
     body, roof = f"{style}_body", f"{style}_roof"
-    box(x - w / 2, y - h / 2, w, h, 0, 9, body)
-    box(x - w / 2 - 0.4, y - h / 2 - 0.4, w + 0.8, h + 0.8, 9, 10.4, roof)
+    k = STAND_SCALE
+    box(x - w / 2, y - h / 2, w, h, 0, 9 * k, body)
+    box(x - w / 2 - 0.4, y - h / 2 - 0.4, w + 0.8, h + 0.8, 9 * k, 10.4 * k, roof)
     front = y + h / 2
-    box(x - w * 0.38, front, w * 0.76, 0.3, 3.4, 7, "white")  # serving window
-    box(x - w * 0.42, front, w * 0.84, 1.4, 2.6, 3.4, roof)  # counter
-    n = max(2, round(w / 3.2))
+    box(x - w * 0.38, front, w * 0.76, 0.3, 3.4 * k, 7 * k, "white")  # serving window
+    box(x - w * 0.42, front, w * 0.84, 1.4 * k, 2.6 * k, 3.4 * k, roof)  # counter
+    n = max(2, round(w / 3.2 / k))
     for i in range(n):
         x0, x1 = x - w / 2 + w * i / n, x - w / 2 + w * (i + 1) / n
-        loft([[(x0, front, 8.8), (x1, front, 8.8), (x1, front, 8.2), (x0, front, 8.2)],
-              [(x0, front + 4, 7.0), (x1, front + 4, 7.0), (x1, front + 4, 6.4), (x0, front + 4, 6.4)]], roof if i % 2 == 0 else "white")
+        loft([[(x0, front, 8.8 * k), (x1, front, 8.8 * k), (x1, front, 8.2 * k), (x0, front, 8.2 * k)],
+              [(x0, front + 4 * k, 7 * k), (x1, front + 4 * k, 7 * k), (x1, front + 4 * k, 6.4 * k), (x0, front + 4 * k, 6.4 * k)]], roof if i % 2 == 0 else "white")
 
 
 def truss(x, y, z0, z1, w=3, mat="metal"):
@@ -480,8 +529,8 @@ def build_outside():
             round_box(x - 11, 56, 22, 42, 4, 1.5, 8, m)
             box(x - 9, 64, 18, 22, 8, 13, "window", m)
     for i in range(3):  # buses
-        round_box(520 + i * 42, 160, 24, 72, 3, 2, 19, "pink", "pinkDark")
-        box(519.5 + i * 42, 164, 25, 62, 10, 15, "window")
+        round_box(520 + i * 42, 148, 24, 72, 3, 2, 19, "pink", "pinkDark")
+        box(519.5 + i * 42, 152, 25, 62, 10, 15, "window")
     cyl(420, 190, 34, 0, 1.8, "roadEdge", "white", n=32)
     text("H", 420, 190, 1.9, 40, "label")
     text("PARCARE", 180, -22, 0.1, 26, "label")
@@ -562,8 +611,8 @@ def build_arena():
     text("NIBIRU", 1296, 820, 64, 25, "white", deg=180, standing=True, depth=1.5)
     text("NIBIRU", 1296, 823, 64, 25, "white", standing=True, depth=1.5)
     # palms and the two big planters (same spots as 2D)
-    for x in (1272, 1322):
-        cyl(x, 712, 23, 0, 6, "planter_edge", "planter", n=28)
+    for x in (1270, 1324):  # the walking route goes between them
+        cyl(x, 712, 21, 0, 6, "planter_edge", "planter", n=28)
         palm(x, 712, 1.45, 10, 5)
     for i, (x, y, s) in enumerate(((1198, 735, 1), (1228, 745, .85), (1192, 815, 1), (1230, 818, .9), (1388, 728, 1), (1360, 742, .85),
                                    (1402, 805, 1), (1362, 815, .9), (1212, 880, 1.1), (1246, 904, .95), (1296, 908, 1), (1346, 904, .95), (1382, 880, 1.1))):
@@ -585,7 +634,7 @@ def build_hype_play():
                 cyl(s, 0, 3, 9, 22, "stall", n=10)
             beam((-13, 0, 23), (13, 0, 23), 5, "pinkLight")
     for y in (760, 772, 784):  # slides
-        loft([[(1435, y, 2), (1435, y + 7, 2), (1435, y + 7, 22), (1435, y, 22)], [(1513, y, 2), (1513, y + 7, 2), (1513, y + 7, 4), (1513, y, 4)]], "pink")
+        loft([[(1435, y, 2), (1435, y + 7, 2), (1435, y + 7, 22), (1435, y, 22)], [(1506, y, 2), (1506, y + 7, 2), (1506, y + 7, 4), (1506, y, 4)]], "pink")
         box(1433, y, 8, 7, 2, 23, "pinkDark")
     for x in (1456, 1508):
         cyl(x, 807, 1.6, 0, 18, "metal", n=6)
@@ -596,7 +645,7 @@ def build_hype_play():
         box(1435 + k * 8, 829.6, 8, 14.8, 12, 13.4, "white" if k % 2 else "stall")
     box(1438, 855, 50, 18, 0, 11, "pink")
     gable(1438, 855, 50, 18, 11, 18, "pinkDark")
-    for x, y in ((1515, 850), (1535, 862), (1512, 868), (1542, 835)):
+    for x, y in ((1515, 850), (1535, 862), (1512, 868), (1530, 845)):
         umbrella(x, y, 8, 14, ["stall", "white"])
 
 
@@ -715,11 +764,12 @@ def build_small_venues():
     group("zone_beer_garden")
     round_box(835, 335, 95, 75, 6, 0, 3, "wood", "plaza")
     for y in (350, 366, 382, 398):
-        box(848, y, 70, 6, 8, 9.2, "wood")
-        for x in (852, 912):
-            box(x, y + 1, 2, 4, 3, 8, "trunk")
-        for dy in (-4, 7):
-            box(848, y + dy, 70, 2.6, 5.4, 6.4, "wood")
+        for x0, w in ((848, 30), (892, 26)):  # two tables, the walking route goes between them
+            box(x0, y, w, 6, 8, 9.2, "wood")
+            for x in (x0 + 3, x0 + w - 5):
+                box(x, y + 1, 2, 4, 3, 8, "trunk")
+            for dy in (-4, 7):
+                box(x0, y + dy, w, 2.6, 5.4, 6.4, "wood")
     for x, y in ((866, 361), (900, 361), (866, 393), (900, 393)):
         umbrella(x, y, 13, 23, ["stall", "white"])
     box(790, 340, 34, 34, 0, 17, "stall")  # the bar
@@ -737,22 +787,22 @@ def build_small_venues():
     torus(875, 505, 3, 14, 0.8, "white", n=36, squash=0.4)
 
     group("zone_sports_courts")
-    box(1120, 402, 44, 32, 0, 2.6, "court_bt")
-    for x, y, w, h in ((1120, 402, 44, 1.2), (1120, 432.8, 44, 1.2), (1120, 402, 1.2, 32), (1162.8, 402, 1.2, 32), (1141.4, 402, 1.2, 32)):
+    box(1120, 402, 44, 26, 0, 2.6, "court_bt")
+    for x, y, w, h in ((1120, 402, 44, 1.2), (1120, 426.8, 44, 1.2), (1120, 402, 1.2, 26), (1162.8, 402, 1.2, 26), (1141.4, 402, 1.2, 26)):
         box(x, y, w, h, 2, 2.9, "white")
-    torus(1142, 418, 2.7, 5, 0.6, "white", squash=0.3)
+    torus(1142, 415, 2.7, 5, 0.6, "white", squash=0.3)
     for x, s in ((1119, 1), (1165, -1)):
-        cyl(x, 418, 0.8, 0, 17, "metal", n=6)
-        box(x + (0 if s > 0 else -1), 412, 1, 12, 14, 22, "white")
-        torus(x + s * 4, 418, 15, 2.4, 0.4, "hot", n=12)
-    box(1186, 392, 44, 40, 0, 2.6, "court_padel")
-    for x, y, w, h in ((1186, 411.4, 44, 1.2), (1207.4, 392, 1.2, 40)):
+        cyl(x, 415, 0.8, 0, 17, "metal", n=6)
+        box(x + (0 if s > 0 else -1), 409, 1, 12, 14, 22, "white")
+        torus(x + s * 4, 415, 15, 2.4, 0.4, "hot", n=12)
+    box(1186, 397, 44, 35, 0, 2.6, "court_padel")
+    for x, y, w, h in ((1186, 413.9, 44, 1.2), (1207.4, 397, 1.2, 35)):
         box(x, y, w, h, 2, 2.9, "white")
-    box(1207.6, 392, 0.8, 40, 2.6, 8, "white")
-    for x, y, w, h in ((1186, 392, 44, 0.8), (1186, 431.2, 44, 0.8), (1186, 392, 0.8, 40), (1229.2, 392, 0.8, 40)):
+    box(1207.6, 397, 0.8, 35, 2.6, 8, "white")
+    for x, y, w, h in ((1186, 397, 44, 0.8), (1186, 431.2, 44, 0.8), (1186, 397, 0.8, 35), (1229.2, 397, 0.8, 35)):
         box(x, y, w, h, 2.6, 17, "glass")
     for x in (1186, 1208, 1230):
-        for y in (392, 432):
+        for y in (397, 432):
             cyl(x, y, 0.8, 0, 18, "metal", n=6)
 
     group("zone_amusement_park")
@@ -819,8 +869,8 @@ def build_small_venues():
                 cyl(s * 21, 0, 3, 43, 47, "light", n=12)
             box(-28, -6, 56, 12, 32, 44, "hot", "pinkDark")
             text("ACCES", 0, 6.3, 34.6, 10, "white", standing=True)
-            for k in range(3):
-                box(-11 + k * 10, -8, 2, 14, 0, 9, "metal")
+            for x in (-14, -7, 5, 12):  # the route goes through the middle lane
+                box(x, -8, 2, 14, 0, 9, "metal")
 
 
 def build_lamps():
@@ -830,7 +880,7 @@ def build_lamps():
     buildings = [(1172, 686, 1412, 896), (1422, 690, 1562, 880), (1186, 392, 1230, 432), (1430, 620, 1506, 672)]
     near = lambda pts, x, y, d: any(math.hypot(x - q[0], y - q[1]) < d for q in pts)
     stands = [(s["x"], s["y"]) for s in DATA["STANDS"]]
-    segments = [(a, b) for line in DATA["ALLEYS"] for a, b in zip(line, line[1:])]
+    segments = [(a, b) for line in walk_lines() for a, b in zip(line, line[1:])]
 
     def to_alley(x, y):
         best = 1e9
@@ -863,7 +913,8 @@ def build_trees_and_stands():
         (784, 332, 932, 412), (1184, 520, 1222, 678), (1432, 620, 1508, 676), (1116, 388, 1234, 438), (936, 228, 1092, 324),
         (1234, 686, 1366, 740), (842, 812, 938, 908), (754, 200, 816, 232), (1658, 878, 1722, 912),
     ]
-    spots = [(q["x"], q["y"]) for q in DATA["STANDS"]]
+    sizes = stand_sizes()
+    spots = stand_spots(sizes)
     for i, (x, y, r) in enumerate(DATA["TREES"]):
         in_building = any(x0 - r < x < x1 + r and y0 - r < y < y1 + r for x0, y0, x1, y1 in buildings)
         a = math.radians(-25)  # the stage is turned by 25 degrees, the crowd stands in front of it
@@ -872,14 +923,13 @@ def build_trees_and_stands():
         near_stand = any(abs(x - q[0]) < 9 + r * 0.5 and abs(y - q[1]) < 6 + r * 0.5 for q in spots)
         if not (in_building or on_stage or near_stand):
             tree(x, y, r * 1.15, i)
-    sizes = stand_sizes()
-    for i, (a, (aw, ah)) in enumerate(zip(DATA["STANDS"], sizes)):
-        for b, (bw, bh) in zip(DATA["STANDS"][:i], sizes):
-            if abs(a["x"] - b["x"]) < (aw + bw) / 2 and abs(a["y"] - b["y"]) < (ah + bh) / 2:
-                print("stands overlap:", a["id"], b["id"])
+    for i, ((ax, ay), (aw, ah)) in enumerate(zip(spots, sizes)):
+        for j, ((bx, by), (bw, bh)) in enumerate(zip(spots[:i], sizes)):
+            if abs(ax - bx) < (aw + bw) / 2 and abs(ay - by) < (ah + bh) / 2:
+                print("stands overlap:", DATA["STANDS"][i]["id"], DATA["STANDS"][j]["id"])
     group("stands")
-    for s, (w, h) in zip(DATA["STANDS"], sizes):
-        container(s["x"], s["y"], w, h, s["category"])
+    for s, (x, y), (w, h) in zip(DATA["STANDS"], spots, sizes):
+        container(x, y, w, h, s["category"])
 
 
 def build_all():

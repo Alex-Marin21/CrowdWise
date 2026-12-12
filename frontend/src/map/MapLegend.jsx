@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Info, X } from 'lucide-react'
 
 // "What does the map show?": a small ⓘ button on the map that opens the legend.
@@ -90,7 +91,8 @@ export default function MapLegend({ t }) {
       <button className="map-legend-btn" onClick={() => setOpen(true)} aria-label={text('legend.title')}>
         <Info size={20} />
       </button>
-      {open && (
+      {/* outside the map, so it opens over the search bar and the menu button */}
+      {open && createPortal(
         <div className="map-legend-back" onClick={() => setOpen(false)}>
           <div className="map-legend" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={text('legend.title')}>
             <div className="legend-head">
@@ -147,7 +149,8 @@ export default function MapLegend({ t }) {
               <Row icon={<span className="legend-rain" />} label={text('legend.rain')} />
             </ul>
           </div>
-        </div>
+        </div>,
+        document.querySelector('.crowdwise-app'),
       )}
     </>
   )

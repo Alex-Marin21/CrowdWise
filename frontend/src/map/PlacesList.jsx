@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { List, Search, X } from 'lucide-react'
 import { CATEGORIES } from './standCodes.js'
 
@@ -54,7 +55,8 @@ export default function PlacesList({ stands, codes, queues, zoneName, zoneById, 
       <button className="map-places-btn" onClick={() => setOpen(true)} aria-label={text('places.title')}>
         <List size={20} />
       </button>
-      {open && (
+      {/* outside the map, so it opens over the search bar and the menu button */}
+      {open && createPortal(
         <div className="map-legend-back" onClick={() => setOpen(false)}>
           <div className="map-legend places" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={text('places.title')}>
             <div className="legend-head">
@@ -107,7 +109,8 @@ export default function PlacesList({ stands, codes, queues, zoneName, zoneById, 
             ))}
             {!groups.length && <p className="places-none">{text('places.none')}</p>}
           </div>
-        </div>
+        </div>,
+        document.querySelector('.crowdwise-app'),
       )}
     </>
   )

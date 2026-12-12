@@ -2,32 +2,32 @@
 // Drawing only: costs and the chosen route come from the server (shared/graph.json).
 // Key = 'a|b' for every edge of graph.json; value = the bends between a and b.
 export const WALKWAYS = {
-  'parking_bus|entrance_nw': [[420, 135], [520, 230], [600, 262], [740, 262]],
-  'camping|entrance_nw': [[830, 180], [790, 190]],
-  'entrance_nw|beer_garden': [[800, 262], [895, 268], [907, 315]],
+  'parking_bus|entrance_nw': [[420, 135], [520, 230], [600, 262], [740, 262], [785, 234]],
+  'camping|entrance_nw': [[806, 90], [785, 190]], // between the two rows of tents
+  'entrance_nw|beer_garden': [[800, 262], [895, 268], [907, 315], [885, 332]],
   'entrance_nw|amusement_park': [[800, 262], [895, 268], [925, 320], [985, 342], [1003, 305]],
-  'beer_garden|amusement_park': [[907, 315], [925, 320], [985, 342], [1003, 305]],
-  'beer_garden|medical': [[855, 400], [840, 428]],
-  'beer_garden|roller_rink': [[850, 428], [852, 460]],
+  'beer_garden|amusement_park': [[885, 332], [907, 315], [925, 320], [985, 342], [1003, 305]],
+  'beer_garden|medical': [[885, 416], [848, 430]],
+  'beer_garden|roller_rink': [[885, 416], [848, 430], [852, 460]],
   'medical|roller_rink': [[852, 460]],
   'roller_rink|planet_park': [[885, 461], [955, 461], [958, 510], [968, 575], [985, 635]],
   'amusement_park|sports_courts': [[1003, 305], [1010, 342], [1128, 345], [1128, 391], [1180, 391]],
   'sports_courts|food_court': [[1180, 391], [1240, 391], [1243, 462], [1330, 462]],
-  'sports_courts|planet_park': [[1180, 433], [1136, 435], [1147, 467], [1174, 500], [1165, 537], [1100, 593]],
+  'sports_courts|planet_park': [[1180, 433], [1136, 435], [1147, 467], [1174, 500], [1165, 537], [1109, 580], [1106, 610], [1085, 621]], // between two planets
   'planet_park|nibiru_arena': [[985, 635], [1012, 668], [1050, 703], [1100, 728], [1165, 745], [1235, 750]],
   'food_court|nibiru_square': [[1330, 462], [1428, 464], [1428, 508]],
   'food_court|central_stage': [[1330, 462], [1428, 464], [1424, 378], [1500, 370], [1565, 362]],
-  'nibiru_square|comedy_club': [[1392, 585], [1400, 607], [1465, 608]],
+  'nibiru_square|comedy_club': [[1392, 585], [1385, 612], [1408, 668]], // the stage is open to the south
   'nibiru_square|fashion_street': [[1428, 508], [1480, 525], [1487, 562], [1570, 563], [1606, 572]],
   'nibiru_square|nibiru_arena': [[1392, 585], [1385, 612], [1412, 680], [1298, 683]],
   'central_stage|fashion_street': [[1578, 395], [1575, 482], [1622, 480]],
   'fashion_street|hype_play': [[1606, 572], [1600, 640], [1580, 682], [1512, 682]],
-  'fashion_street|entrance_se': [[1606, 572], [1600, 640], [1590, 790], [1572, 840], [1575, 885], [1640, 900]],
-  'comedy_club|hype_play': [[1500, 662], [1512, 682]],
+  'fashion_street|entrance_se': [[1606, 572], [1600, 640], [1590, 790], [1572, 840], [1575, 876], [1690, 876]],
+  'comedy_club|hype_play': [[1470, 682], [1512, 682]],
   'comedy_club|nibiru_arena': [[1470, 682], [1298, 683]],
   'hype_play|nibiru_arena': [[1512, 682], [1298, 683]],
-  'hype_play|entrance_se': [[1515, 820], [1560, 845], [1575, 885], [1640, 900]],
-  'nibiru_arena|entrance_se': [[1298, 683], [1580, 682], [1590, 790], [1572, 840], [1575, 885], [1640, 900]],
+  'hype_play|entrance_se': [[1515, 820], [1560, 845], [1575, 876], [1690, 876]],
+  'nibiru_arena|entrance_se': [[1298, 683], [1580, 682], [1590, 790], [1572, 840], [1575, 876], [1690, 876]],
 }
 
 // Alleys that are on the official map but are not a link between two zones in graph.json.
@@ -41,8 +41,16 @@ export const EXTRA_ALLEYS = [
 
 // Side paths to places that are far from the walkways (stand id -> path, ends at the door).
 export const SIDE_PATHS = {
-  lidl: [[1578, 395], [1640, 398], [1674, 425]],
+  lidl: [[1578, 395], [1640, 398], [1662, 420]],
 }
+
+// Zones whose point is inside a building or a fence: the walk starts and ends at the door.
+const DOORS = {
+  medical: [843, 455],
+  roller_rink: [868, 471],
+  comedy_club: [1470, 668],
+}
+const zonePoint = (id, zoneById) => DOORS[id] ?? [zoneById[id].x, zoneById[id].y]
 
 // Bends from a to b, in walking order (the keys are undirected).
 const bends = (a, b) => WALKWAYS[`${a}|${b}`] ?? [...(WALKWAYS[`${b}|${a}`] ?? [])].reverse()
@@ -52,7 +60,7 @@ export function walkLine(path, zoneById) {
   const line = []
   path.forEach((id, i) => {
     if (i > 0) line.push(...bends(path[i - 1], id))
-    if (zoneById[id]) line.push([zoneById[id].x, zoneById[id].y])
+    if (zoneById[id]) line.push(zonePoint(id, zoneById))
   })
   // only passing by a zone: drop the detour in and out (a, b, a -> a)
   for (let i = 1; i < line.length - 1; i++) {
@@ -86,7 +94,7 @@ function walkwayNetwork(zoneById) {
   for (const k of Object.keys(WALKWAYS)) {
     const [a, b] = k.split('|')
     if (!zoneById[a] || !zoneById[b]) continue
-    const line = [[zoneById[a].x, zoneById[a].y], ...WALKWAYS[k], [zoneById[b].x, zoneById[b].y]]
+    const line = [zonePoint(a, zoneById), ...WALKWAYS[k], zonePoint(b, zoneById)]
     for (let i = 1; i < line.length; i++) link(line[i - 1], line[i])
   }
   for (const line of EXTRA_ALLEYS) for (let i = 1; i < line.length; i++) link(line[i - 1], line[i])
@@ -100,12 +108,11 @@ function closestOnSegment(p, [a, b]) {
 }
 
 // Open squares: you can walk straight across them, up to this many px from the middle.
-const OPEN_SQUARES = { nibiru_square: 90 }
+const OPEN_SQUARES = { nibiru_square: 60 }
 
 // A stand among other containers: the route stops on the alley in front of it
 // (like Google Maps stops in front of the building) instead of cutting through
-// the containers around it. Only a stand this close to the alley gets the last step.
-const DOOR_STEP = 16
+// the containers around it. The containers of the 3D model start 4 px from the alley.
 
 // Route to a stand. If the stand is right next to the route line, stop there;
 // otherwise keep walking on the alleys from the last zone to the alley point
@@ -113,8 +120,7 @@ const DOOR_STEP = 16
 export function endAtStand(line, stand, zoneById) {
   const side = SIDE_PATHS[stand.id]
   const [target, ...rest] = side ?? [[stand.x, stand.y]]
-  // from the alley point `p`: the side path (Lidl...), or one step if the stand is right there
-  const door = (p) => (side ? [target, ...rest] : dist(p, target) <= DOOR_STEP ? [target] : [])
+  const door = side ?? [] // from the alley: the side path (Lidl...)
 
     // 0) open squares (no alleys, you just walk across): straight from the middle of the square
   const square = zoneById?.[stand.zone_id]
@@ -130,7 +136,7 @@ export function endAtStand(line, stand, zoneById) {
     const d = dist(p, target)
     if (d < best.dist) best = { dist: d, i, p }
   }
-  if (best.dist < 30 || !zoneById) return [...line.slice(0, best.i), best.p, ...door(best.p)]
+  if (best.dist < 30 || !zoneById) return [...line.slice(0, best.i), best.p, ...door]
 
   // 2) walk on the alleys: leave the route at whichever point makes the whole walk shortest
   const { adj, pos, segments } = walkwayNetwork(zoneById)
@@ -172,11 +178,11 @@ export function endAtStand(line, stand, zoneById) {
     const k = key(p)
     if (d[k] !== undefined && (!leave || walked + d[k] < leave.total)) leave = { i, k, total: walked + d[k] }
   })
-  if (!leave) return [...line.slice(0, best.i), best.p, ...door(best.p)]
+  if (!leave) return [...line.slice(0, best.i), best.p, ...door]
 
   const walk = []
   for (let k = next[leave.k]; k && k !== tmp; k = next[k]) walk.push(pos[k])
-  return [...line.slice(0, leave.i + 1), ...walk, att.p, ...door(att.p)]
+  return [...line.slice(0, leave.i + 1), ...walk, att.p, ...door]
 }
 
 // ---------------------------------------------------------------- walking along a line
@@ -259,6 +265,8 @@ export function aroundFountains(line, zoneById) {
     let walked = 0
     for (let k = first; k < out.length; k++) {
       if (k > first) walked += Math.hypot(out[k][0] - out[k - 1][0], out[k][1] - out[k - 1][1])
+      // not from far away: that shortcut would cut through the containers around the square
+      if (k < out.length - 1 && Math.hypot(out[k][0] - c[0], out[k][1] - c[1]) > 2 * r) continue
       const a0 = angleTo(out[k])
       const cost = walked + Math.abs(Math.hypot(out[k][0] - c[0], out[k][1] - c[1]) - r) + Math.abs(turnTo(a0)) * r
       if (!best || cost < best.cost) best = { k, a0, cost }

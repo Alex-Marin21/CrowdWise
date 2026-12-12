@@ -296,6 +296,9 @@ export default function MapView({
   const navLine = useMemo(() => (navKey ? (evacNavOn ? evacPoints : points) : null), [navKey])
   const routeLine = navLine?.map(toLatLng)
   useEffect(() => setFollowing(true), [navKey])
+  useEffect(() => {
+    if (!evacuation) setEvacNav(false) // the next evacuation starts with the whole way out on screen
+  }, [evacuation])
 
   const use3d = scene.status === 'ready'
   const heat = useMemo(
@@ -496,9 +499,9 @@ export default function MapView({
         </button>
       )}
 
-      {/* ⓘ legend: hidden while navigating (the camera and the banners need the screen) */}
-      {!navLine && <MapLegend t={t} />}
-      {!navLine && (
+      {/* ⓘ legend: hidden while navigating or evacuating (the camera and the banners need the screen) */}
+      {!navLine && !evacuation && <MapLegend t={t} />}
+      {!navLine && !evacuation && (
         <PlacesList stands={stands} codes={codes} queues={state?.queues} zoneName={zoneName} zoneById={zoneById} onPick={onStandClick} t={t} />
       )}
 
