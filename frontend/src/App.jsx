@@ -94,8 +94,11 @@ export default function App() {
   }
 
   // ---- navigation ---------------------------------------------------------
-  const navStand = panel.type === 'nav' && panel.standId ? standById[panel.standId] : null
-  const route = useRoute(ME_ZONE, panel.type === 'nav' ? panel.to : null, minutesAhead)
+  const navigating = panel.type === 'nav'
+  const navStand = navigating && panel.standId ? standById[panel.standId] : null
+  // tap a place → show the shortest route right away (preview); "Take me" → start navigation
+  const previewTo = panel.type === 'stand' ? selected?.zone_id : panel.type === 'zone' ? panel.id : null
+  const route = useRoute(ME_ZONE, navigating ? panel.to : previewTo, minutesAhead)
 
   const openStand = (id) => {
     const s = standById[id]
@@ -113,7 +116,6 @@ export default function App() {
   }
 
   const home = () => setPanel({ type: 'home' })
-  const navigating = panel.type === 'nav'
 
   return (
     <div className="relative mx-auto h-full max-w-[480px] overflow-hidden bg-[#f4efe4]">
@@ -125,7 +127,8 @@ export default function App() {
           category={navigating ? (navStand?.category ?? 'stages') : category}
           meZone={ME_ZONE}
           selectedStandId={panel.type === 'stand' ? panel.id : panel.standId}
-          route={navigating ? route : null}
+          route={navigating || previewTo ? route : null}
+          preview={!navigating}
           onZoneClick={(id) => !navigating && openZone(id)}
           onStandClick={(id) => !navigating && openStand(id)}
           t={t}
