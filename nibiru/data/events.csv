@@ -1,0 +1,166 @@
+date,festival,zone_id,name,start,end,is_headliner
+2026-07-16,opening,nibiru_arena,Opening show,2026-07-16T21:00,2026-07-16T22:30,False
+2026-07-16,opening,central_stage,Central show 1,2026-07-16T17:30,2026-07-16T18:15,False
+2026-07-16,opening,central_stage,Central show 2,2026-07-16T18:45,2026-07-16T19:30,False
+2026-07-16,opening,central_stage,Central show 3,2026-07-16T20:00,2026-07-16T20:45,False
+2026-07-16,opening,central_stage,Central show 4,2026-07-16T21:15,2026-07-16T22:00,False
+2026-07-16,opening,central_stage,Central show 5,2026-07-16T22:30,2026-07-16T23:15,False
+2026-07-16,opening,central_stage,Central show 6,2026-07-16T23:45,2026-07-17T00:30,False
+2026-07-16,opening,central_stage,Central show 7,2026-07-17T01:00,2026-07-17T01:45,False
+2026-07-16,opening,central_stage,Central show 8,2026-07-17T02:15,2026-07-17T03:00,False
+2026-07-16,opening,beer_garden,Live band,2026-07-16T21:00,2026-07-16T23:30,False
+2026-07-16,opening,comedy_club,Stand-up 1,2026-07-16T20:00,2026-07-16T21:15,False
+2026-07-16,opening,comedy_club,Stand-up 2,2026-07-16T22:30,2026-07-16T23:45,False
+2026-07-16,opening,nibiru_square,Space Theatre,2026-07-16T19:00,2026-07-16T19:45,False
+2026-07-16,opening,nibiru_square,Space Theatre,2026-07-16T21:30,2026-07-16T22:15,False
+2026-07-17,galaxia,nibiru_arena,Stefania,2026-07-17T19:30,2026-07-17T20:30,False
+2026-07-17,galaxia,nibiru_arena,Inna,2026-07-17T20:45,2026-07-17T21:45,False
+2026-07-17,galaxia,nibiru_arena,Ozuna,2026-07-17T22:15,2026-07-17T23:30,True
+2026-07-17,galaxia,nibiru_arena,DJ Snake,2026-07-17T23:45,2026-07-18T01:15,True
+2026-07-17,galaxia,nibiru_arena,Timmy Trumpet,2026-07-18T01:30,2026-07-18T02:30,False
+2026-07-17,galaxia,central_stage,Central show 1,2026-07-17T17:30,2026-07-17T18:15,False
+2026-07-17,galaxia,central_stage,Central show 2,2026-07-17T18:45,2026-07-17T19:30,False
+2026-07-17,galaxia,central_stage,Central show 3,2026-07-17T20:00,2026-07-17T20:45,False
+2026-07-17,galaxia,central_stage,Central show 4,2026-07-17T21:15,2026-07-17T22:00,False
+2026-07-17,galaxia,central_stage,Central show 5,2026-07-17T22:30,2026-07-17T23:15,False
+2026-07-17,galaxia,central_stage,Central show 6,2026-07-17T23:45,2026-07-18T00:30,False
+2026-07-17,galaxia,central_stage,Central show 7,2026-07-18T01:00,2026-07-18T01:45,False
+2026-07-17,galaxia,central_stage,Central show 8,2026-07-18T02:15,2026-07-18T03:00,False
+2026-07-17,galaxia,beer_garden,Live band,2026-07-17T21:00,2026-07-17T23:30,False
+2026-07-17,galaxia,comedy_club,Stand-up 1,2026-07-17T20:00,2026-07-17T21:15,False
+2026-07-17,galaxia,comedy_club,Stand-up 2,2026-07-17T22:30,2026-07-17T23:45,False
+2026-07-17,galaxia,nibiru_square,Space Theatre,2026-07-17T19:00,2026-07-17T19:45,False
+2026-07-17,galaxia,nibiru_square,Space Theatre,2026-07-17T21:30,2026-07-17T22:15,False
+2026-07-18,galaxia,nibiru_arena,Gordo,2026-07-18T20:30,2026-07-18T21:30,False
+2026-07-18,galaxia,nibiru_arena,Olly Alexander,2026-07-18T22:00,2026-07-18T23:15,False
+2026-07-18,galaxia,nibiru_arena,Hugel,2026-07-18T23:30,2026-07-19T01:00,True
+2026-07-18,galaxia,central_stage,Central show 1,2026-07-18T17:30,2026-07-18T18:15,False
+2026-07-18,galaxia,central_stage,Central show 2,2026-07-18T18:45,2026-07-18T19:30,False
+2026-07-18,galaxia,central_stage,Central show 3,2026-07-18T20:00,2026-07-18T20:45,False
+2026-07-18,galaxia,central_stage,Central show 4,2026-07-18T21:15,2026-07-18T22:00,False
+2026-07-18,galaxia,central_stage,Central show 5,2026-07-18T22:30,2026-07-18T23:15,False
+2026-07-18,galaxia,central_stage,Central show 6,2026-07-18T23:45,2026-07-19T00:30,False
+2026-07-18,galaxia,central_stage,Central show 7,2026-07-19T01:00,2026-07-19T01:45,False
+2026-07-18,galaxia,central_stage,Central show 8,2026-07-19T02:15,2026-07-19T03:00,False
+2026-07-18,galaxia,beer_garden,Live band,2026-07-18T21:00,2026-07-18T23:30,False
+2026-07-18,galaxia,comedy_club,Stand-up 1,2026-07-18T20:00,2026-07-18T21:15,False
+2026-07-18,galaxia,comedy_club,Stand-up 2,2026-07-18T22:30,2026-07-18T23:45,False
+2026-07-18,galaxia,nibiru_square,Space Theatre,2026-07-18T19:00,2026-07-18T19:45,False
+2026-07-18,galaxia,nibiru_square,Space Theatre,2026-07-18T21:30,2026-07-18T22:15,False
+2026-07-19,galaxia,nibiru_arena,Andrei Ursu,2026-07-19T19:00,2026-07-19T20:00,False
+2026-07-19,galaxia,nibiru_arena,Alina Eremia,2026-07-19T20:15,2026-07-19T21:15,False
+2026-07-19,galaxia,nibiru_arena,Antonia,2026-07-19T21:30,2026-07-19T22:30,False
+2026-07-19,galaxia,nibiru_arena,Nicky Jam,2026-07-19T22:45,2026-07-20T00:00,True
+2026-07-19,galaxia,nibiru_arena,Clean Bandit,2026-07-20T00:15,2026-07-20T01:30,True
+2026-07-19,galaxia,nibiru_arena,Farruko,2026-07-20T01:45,2026-07-20T02:45,False
+2026-07-19,galaxia,central_stage,Central show 1,2026-07-19T17:30,2026-07-19T18:15,False
+2026-07-19,galaxia,central_stage,Central show 2,2026-07-19T18:45,2026-07-19T19:30,False
+2026-07-19,galaxia,central_stage,Central show 3,2026-07-19T20:00,2026-07-19T20:45,False
+2026-07-19,galaxia,central_stage,Central show 4,2026-07-19T21:15,2026-07-19T22:00,False
+2026-07-19,galaxia,central_stage,Central show 5,2026-07-19T22:30,2026-07-19T23:15,False
+2026-07-19,galaxia,central_stage,Central show 6,2026-07-19T23:45,2026-07-20T00:30,False
+2026-07-19,galaxia,central_stage,Central show 7,2026-07-20T01:00,2026-07-20T01:45,False
+2026-07-19,galaxia,central_stage,Central show 8,2026-07-20T02:15,2026-07-20T03:00,False
+2026-07-19,galaxia,beer_garden,Live band,2026-07-19T21:00,2026-07-19T23:30,False
+2026-07-19,galaxia,comedy_club,Stand-up 1,2026-07-19T20:00,2026-07-19T21:15,False
+2026-07-19,galaxia,comedy_club,Stand-up 2,2026-07-19T22:30,2026-07-19T23:45,False
+2026-07-19,galaxia,nibiru_square,Space Theatre,2026-07-19T19:00,2026-07-19T19:45,False
+2026-07-19,galaxia,nibiru_square,Space Theatre,2026-07-19T21:30,2026-07-19T22:15,False
+2026-07-20,none,central_stage,Central show 1,2026-07-20T17:30,2026-07-20T18:15,False
+2026-07-20,none,central_stage,Central show 2,2026-07-20T18:45,2026-07-20T19:30,False
+2026-07-20,none,central_stage,Central show 3,2026-07-20T20:00,2026-07-20T20:45,False
+2026-07-20,none,central_stage,Central show 4,2026-07-20T21:15,2026-07-20T22:00,False
+2026-07-20,none,central_stage,Central show 5,2026-07-20T22:30,2026-07-20T23:15,False
+2026-07-20,none,central_stage,Central show 6,2026-07-20T23:45,2026-07-21T00:30,False
+2026-07-20,none,central_stage,Central show 7,2026-07-21T01:00,2026-07-21T01:45,False
+2026-07-20,none,central_stage,Central show 8,2026-07-21T02:15,2026-07-21T03:00,False
+2026-07-20,none,beer_garden,Live band,2026-07-20T21:00,2026-07-20T23:30,False
+2026-07-20,none,comedy_club,Stand-up 1,2026-07-20T20:00,2026-07-20T21:15,False
+2026-07-20,none,comedy_club,Stand-up 2,2026-07-20T22:30,2026-07-20T23:45,False
+2026-07-20,none,nibiru_square,Space Theatre,2026-07-20T19:00,2026-07-20T19:45,False
+2026-07-20,none,nibiru_square,Space Theatre,2026-07-20T21:30,2026-07-20T22:15,False
+2026-07-21,none,central_stage,Central show 1,2026-07-21T17:30,2026-07-21T18:15,False
+2026-07-21,none,central_stage,Central show 2,2026-07-21T18:45,2026-07-21T19:30,False
+2026-07-21,none,central_stage,Central show 3,2026-07-21T20:00,2026-07-21T20:45,False
+2026-07-21,none,central_stage,Central show 4,2026-07-21T21:15,2026-07-21T22:00,False
+2026-07-21,none,central_stage,Central show 5,2026-07-21T22:30,2026-07-21T23:15,False
+2026-07-21,none,central_stage,Central show 6,2026-07-21T23:45,2026-07-22T00:30,False
+2026-07-21,none,central_stage,Central show 7,2026-07-22T01:00,2026-07-22T01:45,False
+2026-07-21,none,central_stage,Central show 8,2026-07-22T02:15,2026-07-22T03:00,False
+2026-07-21,none,beer_garden,Live band,2026-07-21T21:00,2026-07-21T23:30,False
+2026-07-21,none,comedy_club,Stand-up 1,2026-07-21T20:00,2026-07-21T21:15,False
+2026-07-21,none,comedy_club,Stand-up 2,2026-07-21T22:30,2026-07-21T23:45,False
+2026-07-21,none,nibiru_square,Space Theatre,2026-07-21T19:00,2026-07-21T19:45,False
+2026-07-21,none,nibiru_square,Space Theatre,2026-07-21T21:30,2026-07-21T22:15,False
+2026-07-22,none,central_stage,Central show 1,2026-07-22T17:30,2026-07-22T18:15,False
+2026-07-22,none,central_stage,Central show 2,2026-07-22T18:45,2026-07-22T19:30,False
+2026-07-22,none,central_stage,Central show 3,2026-07-22T20:00,2026-07-22T20:45,False
+2026-07-22,none,central_stage,Central show 4,2026-07-22T21:15,2026-07-22T22:00,False
+2026-07-22,none,central_stage,Central show 5,2026-07-22T22:30,2026-07-22T23:15,False
+2026-07-22,none,central_stage,Central show 6,2026-07-22T23:45,2026-07-23T00:30,False
+2026-07-22,none,central_stage,Central show 7,2026-07-23T01:00,2026-07-23T01:45,False
+2026-07-22,none,central_stage,Central show 8,2026-07-23T02:15,2026-07-23T03:00,False
+2026-07-22,none,beer_garden,Live band,2026-07-22T21:00,2026-07-22T23:30,False
+2026-07-22,none,comedy_club,Stand-up 1,2026-07-22T20:00,2026-07-22T21:15,False
+2026-07-22,none,comedy_club,Stand-up 2,2026-07-22T22:30,2026-07-22T23:45,False
+2026-07-22,none,nibiru_square,Space Theatre,2026-07-22T19:00,2026-07-22T19:45,False
+2026-07-22,none,nibiru_square,Space Theatre,2026-07-22T21:30,2026-07-22T22:15,False
+2026-07-23,nebula_x,nibiru_arena,Shimza,2026-07-23T22:00,2026-07-24T00:00,False
+2026-07-23,nebula_x,nibiru_arena,Black Coffee,2026-07-24T00:00,2026-07-24T02:30,True
+2026-07-23,nebula_x,central_stage,Central show 1,2026-07-23T17:30,2026-07-23T18:15,False
+2026-07-23,nebula_x,central_stage,Central show 2,2026-07-23T18:45,2026-07-23T19:30,False
+2026-07-23,nebula_x,central_stage,Central show 3,2026-07-23T20:00,2026-07-23T20:45,False
+2026-07-23,nebula_x,central_stage,Central show 4,2026-07-23T21:15,2026-07-23T22:00,False
+2026-07-23,nebula_x,central_stage,Central show 5,2026-07-23T22:30,2026-07-23T23:15,False
+2026-07-23,nebula_x,central_stage,Central show 6,2026-07-23T23:45,2026-07-24T00:30,False
+2026-07-23,nebula_x,central_stage,Central show 7,2026-07-24T01:00,2026-07-24T01:45,False
+2026-07-23,nebula_x,central_stage,Central show 8,2026-07-24T02:15,2026-07-24T03:00,False
+2026-07-23,nebula_x,beer_garden,Live band,2026-07-23T21:00,2026-07-23T23:30,False
+2026-07-23,nebula_x,comedy_club,Stand-up 1,2026-07-23T20:00,2026-07-23T21:15,False
+2026-07-23,nebula_x,comedy_club,Stand-up 2,2026-07-23T22:30,2026-07-23T23:45,False
+2026-07-23,nebula_x,nibiru_square,Space Theatre,2026-07-23T19:00,2026-07-23T19:45,False
+2026-07-23,nebula_x,nibiru_square,Space Theatre,2026-07-23T21:30,2026-07-23T22:15,False
+2026-07-24,nebula_x,nibiru_arena,John Summit,2026-07-24T23:00,2026-07-25T02:00,True
+2026-07-24,nebula_x,central_stage,Central show 1,2026-07-24T17:30,2026-07-24T18:15,False
+2026-07-24,nebula_x,central_stage,Central show 2,2026-07-24T18:45,2026-07-24T19:30,False
+2026-07-24,nebula_x,central_stage,Central show 3,2026-07-24T20:00,2026-07-24T20:45,False
+2026-07-24,nebula_x,central_stage,Central show 4,2026-07-24T21:15,2026-07-24T22:00,False
+2026-07-24,nebula_x,central_stage,Central show 5,2026-07-24T22:30,2026-07-24T23:15,False
+2026-07-24,nebula_x,central_stage,Central show 6,2026-07-24T23:45,2026-07-25T00:30,False
+2026-07-24,nebula_x,central_stage,Central show 7,2026-07-25T01:00,2026-07-25T01:45,False
+2026-07-24,nebula_x,central_stage,Central show 8,2026-07-25T02:15,2026-07-25T03:00,False
+2026-07-24,nebula_x,beer_garden,Live band,2026-07-24T21:00,2026-07-24T23:30,False
+2026-07-24,nebula_x,comedy_club,Stand-up 1,2026-07-24T20:00,2026-07-24T21:15,False
+2026-07-24,nebula_x,comedy_club,Stand-up 2,2026-07-24T22:30,2026-07-24T23:45,False
+2026-07-24,nebula_x,nibiru_square,Space Theatre,2026-07-24T19:00,2026-07-24T19:45,False
+2026-07-24,nebula_x,nibiru_square,Space Theatre,2026-07-24T21:30,2026-07-24T22:15,False
+2026-07-25,nebula_x,nibiru_arena,Charlotte de Witte,2026-07-25T23:00,2026-07-26T02:00,True
+2026-07-25,nebula_x,central_stage,Central show 1,2026-07-25T17:30,2026-07-25T18:15,False
+2026-07-25,nebula_x,central_stage,Central show 2,2026-07-25T18:45,2026-07-25T19:30,False
+2026-07-25,nebula_x,central_stage,Central show 3,2026-07-25T20:00,2026-07-25T20:45,False
+2026-07-25,nebula_x,central_stage,Central show 4,2026-07-25T21:15,2026-07-25T22:00,False
+2026-07-25,nebula_x,central_stage,Central show 5,2026-07-25T22:30,2026-07-25T23:15,False
+2026-07-25,nebula_x,central_stage,Central show 6,2026-07-25T23:45,2026-07-26T00:30,False
+2026-07-25,nebula_x,central_stage,Central show 7,2026-07-26T01:00,2026-07-26T01:45,False
+2026-07-25,nebula_x,central_stage,Central show 8,2026-07-26T02:15,2026-07-26T03:00,False
+2026-07-25,nebula_x,beer_garden,Live band,2026-07-25T21:00,2026-07-25T23:30,False
+2026-07-25,nebula_x,comedy_club,Stand-up 1,2026-07-25T20:00,2026-07-25T21:15,False
+2026-07-25,nebula_x,comedy_club,Stand-up 2,2026-07-25T22:30,2026-07-25T23:45,False
+2026-07-25,nebula_x,nibiru_square,Space Theatre,2026-07-25T19:00,2026-07-25T19:45,False
+2026-07-25,nebula_x,nibiru_square,Space Theatre,2026-07-25T21:30,2026-07-25T22:15,False
+2026-07-26,nebula_x,nibiru_arena,Mahony,2026-07-26T22:00,2026-07-26T23:30,False
+2026-07-26,nebula_x,nibiru_arena,The Martinez Brothers,2026-07-26T23:30,2026-07-27T01:30,True
+2026-07-26,nebula_x,nibiru_arena,Marco Carola,2026-07-27T01:30,2026-07-27T03:00,False
+2026-07-26,nebula_x,central_stage,Central show 1,2026-07-26T17:30,2026-07-26T18:15,False
+2026-07-26,nebula_x,central_stage,Central show 2,2026-07-26T18:45,2026-07-26T19:30,False
+2026-07-26,nebula_x,central_stage,Central show 3,2026-07-26T20:00,2026-07-26T20:45,False
+2026-07-26,nebula_x,central_stage,Central show 4,2026-07-26T21:15,2026-07-26T22:00,False
+2026-07-26,nebula_x,central_stage,Central show 5,2026-07-26T22:30,2026-07-26T23:15,False
+2026-07-26,nebula_x,central_stage,Central show 6,2026-07-26T23:45,2026-07-27T00:30,False
+2026-07-26,nebula_x,central_stage,Central show 7,2026-07-27T01:00,2026-07-27T01:45,False
+2026-07-26,nebula_x,central_stage,Central show 8,2026-07-27T02:15,2026-07-27T03:00,False
+2026-07-26,nebula_x,beer_garden,Live band,2026-07-26T21:00,2026-07-26T23:30,False
+2026-07-26,nebula_x,comedy_club,Stand-up 1,2026-07-26T20:00,2026-07-26T21:15,False
+2026-07-26,nebula_x,comedy_club,Stand-up 2,2026-07-26T22:30,2026-07-26T23:45,False
+2026-07-26,nebula_x,nibiru_square,Space Theatre,2026-07-26T19:00,2026-07-26T19:45,False
+2026-07-26,nebula_x,nibiru_square,Space Theatre,2026-07-26T21:30,2026-07-26T22:15,False

@@ -1,0 +1,177 @@
+{
+  "time": "2026-07-18T00:00:00",
+  "minutes_ahead": 60,
+  "is_prediction": true,
+  "mode": "replay",
+  "zones": [
+    {
+      "id": "entrance_nw",
+      "count": 181,
+      "density": 0.09,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": 2,
+      "source": "prediction"
+    },
+    {
+      "id": "entrance_se",
+      "count": 115,
+      "density": 0.06,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": 1,
+      "source": "prediction"
+    },
+    {
+      "id": "nibiru_arena",
+      "count": 15410,
+      "density": 1.03,
+      "level": "high",
+      "trend": "down",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "central_stage",
+      "count": 3101,
+      "density": 0.26,
+      "level": "low",
+      "trend": "up",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "beer_garden",
+      "count": 675,
+      "density": 0.23,
+      "level": "low",
+      "trend": "down",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "comedy_club",
+      "count": 866,
+      "density": 0.58,
+      "level": "medium",
+      "trend": "down",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "nibiru_square",
+      "count": 3065,
+      "density": 0.61,
+      "level": "medium",
+      "trend": "up",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "food_court",
+      "count": 6694,
+      "density": 0.84,
+      "level": "high",
+      "trend": "up",
+      "wait_minutes": 11,
+      "source": "prediction"
+    },
+    {
+      "id": "fashion_street",
+      "count": 3591,
+      "density": 0.6,
+      "level": "medium",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "hype_play",
+      "count": 552,
+      "density": 0.18,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "amusement_park",
+      "count": 565,
+      "density": 0.19,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "planet_park",
+      "count": 874,
+      "density": 0.09,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "sports_courts",
+      "count": 291,
+      "density": 0.29,
+      "level": "low",
+      "trend": "down",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "roller_rink",
+      "count": 285,
+      "density": 0.28,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "medical",
+      "count": 84,
+      "density": 0.42,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "camping",
+      "count": 1227,
+      "density": 0.25,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    },
+    {
+      "id": "parking_bus",
+      "count": 996,
+      "density": 0.25,
+      "level": "low",
+      "trend": "stable",
+      "wait_minutes": null,
+      "source": "prediction"
+    }
+  ],
+  "alerts": [
+    {
+      "zone_id": "nibiru_arena",
+      "level": "high",
+      "type": "overcrowded",
+      "message_key": "alert.overcrowded",
+      "in_minutes": 0
+    },
+    {
+      "zone_id": "food_court",
+      "level": "high",
+      "type": "overcrowded",
+      "message_key": "alert.overcrowded",
+      "in_minutes": 0
+    }
+  ]
+}

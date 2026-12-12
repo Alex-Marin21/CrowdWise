@@ -1,0 +1,250 @@
+<!DOCTYPE html><html lang="ro"><head><meta charset="utf-8"><title>CrowdWise - brief pentru echipa si AI</title>
+<style>
+@page{size:A4;margin:16mm 15mm 16mm 15mm}
+body{font-family:"DejaVu Sans",Arial,sans-serif;font-size:10pt;line-height:1.45;color:#1f2937}
+h1{color:#0f3d5e;font-size:20pt;margin:0 0 4px}
+h2{color:#0f3d5e;font-size:13pt;border-bottom:2px solid #cfe0ec;padding-bottom:3px;margin:18px 0 8px;break-after:avoid}
+h3{font-size:10.5pt;margin:12px 0 4px;color:#0f3d5e;break-after:avoid}
+.sub{color:#6b7280;font-size:9pt;margin-bottom:10px}
+.box{background:#eef6f2;border-left:4px solid #3c9d6e;padding:8px 10px;margin:10px 0}
+.warn{background:#fff7e6;border-left:4px solid #e0a020;padding:8px 10px;margin:10px 0}
+.new{background:#eef3fb;border-left:4px solid #3b6fc4;padding:8px 10px;margin:10px 0}
+pre{background:#f5f6f8;border:1px solid #e3e5e8;padding:7px 9px;font-size:8pt;line-height:1.35;white-space:pre-wrap;break-inside:avoid;margin:6px 0}
+code{font-family:"DejaVu Sans Mono",monospace;font-size:8.5pt;background:#f1f2f4;padding:0 2px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:8.8pt;margin:6px 0;break-inside:auto}
+th,td{border-bottom:1px solid #e3e5e8;padding:3px 5px;text-align:left;vertical-align:top}
+th{background:#f1f5f9}
+tr{break-inside:avoid}
+ul{margin:4px 0 4px 18px;padding:0} li{margin:2px 0}
+.role{margin:8px 0;break-inside:avoid}
+.role b.t{color:#0f3d5e}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin-right:4px}
+</style></head><body>
+
+<h1>CrowdWise AI – brief pentru echipa (si pentru AI-ul vostru)</h1>
+<div class="sub">Hackathon hackstage.ai, 24h · echipa de 5 · versiune 2, 11 dec 2026 · sursa: <code>shared/contract.md</code> v1.0 + <code>CLAUDE.md</code></div>
+
+<div class="box"><b>Cum folosesti documentul:</b> da-l AI-ului tau (Claude, ChatGPT etc.) la inceputul conversatiei, cu mesajul de mai jos. Asa nu mai explici aplicatia de la zero si toti lucram pe aceleasi nume, aceleasi JSON-uri, acelasi stack.
+<pre>Lucrez la CrowdWise AI, un proiect de hackathon. Documentul atasat e sursa de adevar:
+foloseste EXACT id-urile de zone, endpoint-urile, campurile JSON, formulele si structura
+de foldere din el. Nu redenumi nimic si nu schimba formatul datelor. Eu sunt [NUME], rolul
+meu e [ROL] (vezi sectiunea 8). Lucrez doar in folderul meu si pe branch-ul meu.
+Codul, comentariile si textele din UI sunt in engleza. Raspunde-mi in romana.
+Pastreaza totul simplu: e un demo de 24h, fara baze de date, auth sau servicii extra.</pre></div>
+
+<div class="warn"><b>Regula de aur:</b> fisierul <code>shared/contract.md</code> din repo castiga in fata acestui PDF. <b>Schimbari doar cu anunt la toata echipa.</b> Nu inventati campuri noi: daca va lipseste ceva, ii spuneti lui Alex si se adauga in contract pentru toti.</div>
+
+<div class="new"><b>Ce s-a schimbat fata de versiunea 1:</b> 17 zone de pe harta reala NIBIRU (nu 8 inventate; <code>main_stage</code> devine <code>nibiru_arena</code>, <code>essence_stage</code>/<code>arena_stage</code>/<code>fun_zone</code> dispar) · harta oficiala ca fundal (pixeli <code>x</code>,<code>y</code>) · 182 de standuri · istoric simulat gata facut pentru predictie · clipurile YOLO alese · rutare Dijkstra cu formula de cost · formule pentru trend, coada si ETA · format de erori · mock-uri noi in <code>shared/</code>.</div>
+
+<h2>1. Ce face aplicatia</h2>
+<p>Web app (PWA instalabila pe telefon) pentru managementul aglomeratiei in parcul <b>NIBIRU</b> din Costinesti (harta oficiala: nibiru.net/harta). Arata cat de aglomerata e fiecare zona <b>acum si peste 15 / 30 / 60 de minute</b> (verde / galben / rosu) si propune <b>drumul cel mai liber</b> intre doua zone.</p>
+<ul><li>Camerele + YOLO numara oamenii din fiecare zona.</li>
+<li>Serverul strange numaratorile, calculeaza densitatea, nivelul, trendul, coada, predictia si ruta.</li>
+<li>Aplicatia web doar afiseaza: harta colorata, panou de detalii, slider de timp, ruta, RO/EN.</li></ul>
+
+<h2>2. Arhitectura si fluxul datelor</h2>
+<pre>[detection/  Ada]   video + YOLOv8n numara oameni pe zona
+        |  POST /api/detections
+        v
+[backend/  Alex]    FastAPI: stare in memorie, density, level, trend, coada, alerte, ruta (Dijkstra, NetworkX)
+        |  apeleaza predict() din prediction/ (Vlad) pentru +15/+30/+60 min
+        |  daca nu vin detectii: reda history.csv (mod replay, plan B)
+        |  GET /api/zones, /api/stands, /api/state (polling 2s), /api/route
+        v
+[frontend/  Alexia + Maria]   React: harta oficiala colorata, panou, slider de timp, RO/EN</pre>
+<ul><li><b>Serverul e singura sursa de adevar.</b> Densitatea, nivelul, trendul, coada, predictiile si rutele se calculeaza DOAR in backend.</li>
+<li>Frontend-ul face <b>polling la 2 secunde</b> pe <code>GET /api/state</code>. Fara WebSockets.</li>
+<li>Predictia e o <b>functie Python simpla</b> importata de server, nu un serviciu separat.</li>
+<li>Stare in memorie + fisiere JSON/CSV. Fara baza de date.</li></ul>
+
+<h2>3. Stack</h2>
+<table><tr><th>Parte</th><th>Tehnologii</th><th>Note</th></tr>
+<tr><td>Detectie</td><td>Python, ultralytics YOLOv8n, OpenCV</td><td>Pe CPU (nu avem GPU dedicat). Doar clasa <code>person</code>.</td></tr>
+<tr><td>Predictie</td><td>Python, pandas</td><td>Simplu si explicabil &gt; complicat. Date de antrenare gata facute (sectiunea 6).</td></tr>
+<tr><td>Backend</td><td>FastAPI, NetworkX</td><td>Ruta = <b>Dijkstra</b>: <code>nx.shortest_path(G, a, b, weight="cost")</code>, cost = timp de mers x factor de aglomeratie.</td></tr>
+<tr><td>Frontend</td><td>React + Vite + Tailwind + react-leaflet</td><td>PWA. Fundal = imaginea oficiala a hartii (<code>L.CRS.Simple</code>).</td></tr>
+<tr><td>Limba</td><td>Cod si UI in engleza</td><td>Toggle RO/EN prin <code>en.json</code> / <code>ro.json</code>. Numele zonelor: chei <code>zones.&lt;id&gt;</code>.</td></tr></table>
+
+<h2>4. Zonele (17, de pe harta reala NIBIRU)</h2>
+<p>Sursa: <b><code>shared/zones.json</code></b> (nume, tip, capacitate, <code>x</code>/<code>y</code> pe imaginea hartii, <code>lat</code>/<code>lng</code>, litera de pe harta). Nu copiati lista in cod: o cititi din fisier sau din <code>GET /api/zones</code>. Capacitatile sunt <b>estimari</b> (nu exista cifre oficiale): ~70.000 vizitatori/zi la varf, impartiti dupa suprafata.</p>
+<table><tr><th>id</th><th>Ce e</th><th>type</th><th>capacity</th><th>x, y</th></tr>
+<tr><td><code>entrance_nw</code></td><td>Poarta 1 (langa calea ferata)</td><td>entrance</td><td>2000</td><td>785, 215</td></tr>
+<tr><td><code>entrance_se</code></td><td>Poarta 2 (Str. Henri Coanda)</td><td>entrance</td><td>2000</td><td>1690, 895</td></tr>
+<tr><td><code>nibiru_arena</code></td><td>Nibiru Arena (scena mare, A)</td><td>stage</td><td>15000</td><td>1290, 790</td></tr>
+<tr><td><code>central_stage</code></td><td>Nibiru Central Stage (B)</td><td>stage</td><td>12000</td><td>1600, 340</td></tr>
+<tr><td><code>beer_garden</code></td><td>Beraria Nibiru (C)</td><td>stage</td><td>3000</td><td>885, 365</td></tr>
+<tr><td><code>comedy_club</code></td><td>The Fool Stand-up (D)</td><td>stage</td><td>1500</td><td>1470, 650</td></tr>
+<tr><td><code>nibiru_square</code></td><td>Piata Nibiru + Space Theatre</td><td>stage</td><td>5000</td><td>1415, 555</td></tr>
+<tr><td><code>food_court</code></td><td>Food Corner + cafenele</td><td>food</td><td>8000</td><td>1330, 430</td></tr>
+<tr><td><code>fashion_street</code></td><td>Fashion Street + promenada est</td><td>shopping</td><td>6000</td><td>1620, 520</td></tr>
+<tr><td><code>hype_play</code></td><td>Hype Play (E)</td><td>fun</td><td>3000</td><td>1515, 740</td></tr>
+<tr><td><code>amusement_park</code></td><td>Parc de distractii (F)</td><td>fun</td><td>3000</td><td>1035, 275</td></tr>
+<tr><td><code>planet_park</code></td><td>Muzeul Planetelor, Roata, Tiroliana</td><td>fun</td><td>10000</td><td>1050, 620</td></tr>
+<tr><td><code>sports_courts</code></td><td>Basket + Padel</td><td>sport</td><td>1000</td><td>1180, 410</td></tr>
+<tr><td><code>roller_rink</code></td><td>Roller Rink</td><td>sport</td><td>1000</td><td>875, 505</td></tr>
+<tr><td><code>medical</code></td><td>Cort medical</td><td>medical</td><td>200</td><td>800, 478</td></tr>
+<tr><td><code>camping</code></td><td>Camping (nord, in afara)</td><td>outside</td><td>5000</td><td>1000, 90</td></tr>
+<tr><td><code>parking_bus</code></td><td>Parcare + autobuz (vest)</td><td>outside</td><td>4000</td><td>330, 150</td></tr></table>
+<p><b>Standuri:</b> <code>shared/stands.json</code> are toate cele 182 de standuri de pe harta oficiala (nume, categorie, <code>x</code>/<code>y</code>, <code>zone_id</code>). Strat optional pe harta.</p>
+<p><b>Nivele</b> (doar serverul le calculeaza): <code>density = count / capacity</code> (poate trece de 1.0).
+<span class="sw" style="background:#22c55e"></span><code>low</code> sub 0.5 ·
+<span class="sw" style="background:#eab308"></span><code>medium</code> 0.5 pana la sub 0.8 ·
+<span class="sw" style="background:#ef4444"></span><code>high</code> de la 0.8 in sus. Frontend-ul coloreaza dupa <code>level</code>.</p>
+
+<h3>Harta in frontend</h3>
+<pre>const bounds = [[0, 0], [1008, 1920]];          // imaginea are 1920 x 1008 px
+const toLatLng = ([x, y]) =&gt; [1008 - y, x];     // pixel din JSON -&gt; punct Leaflet
+// &lt;MapContainer crs={L.CRS.Simple} bounds={bounds}&gt;
+//   &lt;ImageOverlay url="/harta.jpg" bounds={bounds} /&gt;   (frontend/public/harta.jpg)</pre>
+
+<h2>5. Contractul API (exact, rezumat din <code>shared/contract.md</code>)</h2>
+<p>Server: <code>http://localhost:8000</code>. Timpi: ISO local fara fus orar (<code>"2026-07-17T23:00:00"</code>). <code>minutes_ahead</code> e unul din 0, 15, 30, 60 (0 = acum). Campurile sunt mereu prezente; <code>null</code> = "nu se aplica".</p>
+
+<h3>5.1 GET /api/zones · GET /api/stands?zone_id= · GET /api/health</h3>
+<p>Liste statice, cerute o data. Raspunsul = array-urile din <code>zones.json</code> / <code>stands.json</code>, cu aceleasi campuri.</p>
+<pre>[{"id": "nibiru_arena", "name": "Nibiru Arena", "map_letter": "A", "x": 1290, "y": 790,
+  "capacity": 15000, "type": "stage", "lat": 43.96341, "lng": 28.643009, "stand_count": 3}]</pre>
+<p><code>/api/health</code> → <code>{"status": "ok", "mode": "replay", "time": "2026-07-17T23:00:00"}</code> (<code>mode</code>: live / replay / mixed).</p>
+
+<h3>5.2 POST /api/detections – trimis de detectie (Ada)</h3>
+<pre>{"zone_id": "nibiru_arena", "timestamp": "2026-07-17T23:00:00", "count": 15942, "source": "cam_night_01"}
+-&gt; 201 {"ok": true, "zone_id": "nibiru_arena", "density": 1.06, "level": "high"}</pre>
+<p><code>count</code> = oameni estimati in <b>toata zona</b>: <code>round(frame_count * scale[zone_id])</code>, cu <code>scale</code> in configul din <code>detection/</code>. Optional <code>frame_count</code> (ce a vazut YOLO). Ultimul POST per zona castiga; o zona fara detectie de 60 s primeste valoarea din replay.</p>
+
+<h3>5.3 GET /api/state?minutes_ahead=0 – starea curenta sau estimata (aceeasi forma)</h3>
+<pre>{
+  "time": "2026-07-17T23:00:00", "minutes_ahead": 0, "is_prediction": false, "mode": "replay",
+  "zones": [
+    {"id": "nibiru_arena", "count": 15942, "density": 1.06, "level": "high",
+     "trend": "stable", "wait_minutes": null, "source": "replay"},
+    {"id": "food_court", "count": 4105, "density": 0.51, "level": "medium",
+     "trend": "stable", "wait_minutes": 7, "source": "replay"}
+  ],
+  "alerts": [
+    {"zone_id": "nibiru_arena", "level": "high", "type": "overcrowded",
+     "message_key": "alert.overcrowded", "in_minutes": 0}
+  ]
+}</pre>
+<ul><li><code>zones</code> are mereu toate cele 17 zone, in ordinea din <code>zones.json</code>.</li>
+<li><code>trend</code>: <code>up</code> / <code>down</code> / <code>stable</code>. <code>wait_minutes</code>: numar doar la intrari si food court, altfel <code>null</code>.</li>
+<li><code>source</code>: <code>camera</code> / <code>replay</code> / <code>prediction</code>. <code>is_prediction</code> e true cand <code>minutes_ahead &gt; 0</code>.</li>
+<li><code>alerts[].type</code>: <code>overcrowded</code> (rosu acum) sau <code>will_be_crowded</code> (doar la minutes_ahead=0: va fi rosu in 30 min). <code>message_key</code> e cheie de traducere, nu text.</li></ul>
+
+<h3>5.4 GET /api/route?from=entrance_se&amp;to=beer_garden&amp;minutes_ahead=0</h3>
+<pre>{
+  "from": "entrance_se", "to": "beer_garden", "minutes_ahead": 0, "time": "2026-07-17T23:00:00",
+  "path": ["entrance_se", "hype_play", "comedy_club", "nibiru_square", "food_court",
+           "sports_courts", "amusement_park", "beer_garden"],
+  "points": [[1690, 895], [1515, 740], [1470, 650], [1415, 555], [1330, 430], [1180, 410], [1035, 275], [885, 365]],
+  "coords": [[43.962154, 28.645225], ...],
+  "walk_minutes": 12, "eta_minutes": 18, "avoided": ["nibiru_arena"]
+}</pre>
+<p><code>points</code> = <code>[x, y]</code> pe harta (pentru <code>Polyline</code>, cu <code>toLatLng</code>); <code>coords</code> = <code>[lat, lng]</code> fallback. <code>avoided</code> = zone rosii de pe drumul cel mai scurt pe care ruta le ocoleste. In FastAPI <code>from</code> e cuvant rezervat: <code>Query(alias="from")</code>.</p>
+
+<h3>5.5 Functia de predictie (Vlad)</h3>
+<pre>def predict(zone_id: str, history: list[dict], minutes_ahead: int) -&gt; int:
+    """history = [{"timestamp": "2026-07-17T22:00:00", "count": 14210}, ...]
+    ultimele 60 min ale zonei, crescator, pas ~5 min (ultimul = acum).
+    Returneaza count estimat (int &gt;= 0) la acum + minutes_ahead."""</pre>
+<p>Ora curenta = <code>history[-1]["timestamp"]</code>. Poate citi <code>history.csv</code>/<code>events.csv</code> o data la import. Fara retea, sub 50 ms per apel.</p>
+
+<h3>5.6 Erori</h3>
+<pre>{"error": {"code": "unknown_zone", "message": "Zone 'main_stage' does not exist"}}</pre>
+<p>Coduri: 400 <code>invalid_minutes_ahead</code>, 400 <code>missing_parameter</code>, 404 <code>unknown_zone</code>, 404 <code>no_route</code>, 422 <code>invalid_payload</code>, 500 <code>internal_error</code>. La eroare, frontend-ul pastreaza ultima stare buna si arata "offline" (<code>status.offline</code>).</p>
+
+<h3>5.7 Cat de des</h3>
+<p>zones/stands: o data · state: la 2 s si imediat la miscarea slider-ului · route: la alegerea from/to, la slider si la 10 s cat e afisata · detectii: ~la 5 s per camera · serverul recalculeaza predictiile o data la 10 s.</p>
+
+<h2>6. Formule (propuneri, de aprobat la sedinta)</h2>
+<table><tr><th>Ce</th><th>Formula</th></tr>
+<tr><td><code>trend</code></td><td><code>delta = density(moment afisat) - density(cu 15 min inainte)</code>; up daca delta ≥ 0.05, down daca ≤ -0.05, altfel stable. La +15 compara cu acum, la +30 cu +15, la +60 cu +30.</td></tr>
+<tr><td><code>wait_minutes</code></td><td><code>round(count * queue_share / served_per_min)</code>. Intrari: 1.0 / 100 pe minut. Food court: 0.15 / 90 pe minut (4105 oameni → 7 min). Restul <code>null</code>.</td></tr>
+<tr><td>cost ruta</td><td><code>crowd_factor(d) = 1 + 2 * min(d, 1.2)^2</code>; <code>cost = walk_minutes * media factorilor celor 2 zone</code>. Dijkstra pe <code>cost</code>.</td></tr>
+<tr><td><code>eta_minutes</code></td><td>suma <code>cost</code> pe drum (minim 1). <code>walk_minutes</code> = suma timpilor fara aglomeratie.</td></tr>
+<tr><td>graf</td><td><code>shared/graph.json</code>: 26 de muchii intre zone vecine, <code>walk_minutes = distanta * 1.3 / 70 m/min</code>.</td></tr></table>
+<p>Implementare de referinta + generatorul de mock-uri: <code>shared/tools/make_mocks.py</code>.</p>
+
+<h3>Date pentru predictie si plan B</h3>
+<p>Nu exista date publice pe zona si pe minut pentru niciun festival din Romania, asa ca avem un <b>istoric simulat</b>, ancorat in date reale NIBIRU (~70.000/zi la GALAXIA, program 18–03, lineup real GALAXIA si NEBULA X; orele seturilor sunt inventate):</p>
+<ul><li><code>history.csv</code>: 17 zone, din 5 in 5 min, 16–26 iul 2026, 14:00–04:00. Coloana tinta: <code>people_count</code>.</li>
+<li><code>events.csv</code>: programul (cine canta, unde, cand, headliner). <code>generate_history.py</code>: <code>--seed 7</code> da alt set, bun pentru test.</li>
+<li>Acelasi <code>history.csv</code> e redat de server in <b>modul replay</b> (plan B: demo fara camera si fara internet).</li></ul>
+
+<h3>Mock-uri (in shared/)</h3>
+<p><code>mock_state_0.json</code>, <code>mock_state_15.json</code>, <code>mock_state_30.json</code>, <code>mock_state_60.json</code>, <code>mock_route.json</code>, plus <code>zones.json</code>, <code>stands.json</code>, <code>graph.json</code>. Generate pe 17 iul 2026, 23:00 (GALAXIA, intre Ozuna si DJ Snake). In <code>src/api.js</code> un singur switch <code>USE_MOCK</code>; restul aplicatiei nu stie diferenta. Inlocuiesc vechiul <code>mockData.js</code>.</p>
+
+<h2>7. Structura repo-ului si conventii</h2>
+<pre>detection/        Ada      scripturi YOLO, trimit POST /api/detections
+prediction/       Vlad     predict.py cu functia predict()
+backend/          Alex     app FastAPI, rutare Dijkstra (NetworkX)
+  data/           Alex     history.csv, events.csv, copii zones.json / graph.json
+frontend/         Alexia + Maria   React/Vite
+  public/harta.jpg         harta oficiala NIBIRU (1920x1008)
+  src/map/        Alexia   MapView si straturile hartii
+  src/ui/         Maria    panou lateral, slider de timp, RO/EN
+  src/api.js      Alexia   SINGURUL loc care face fetch
+shared/           toti     contract.md, zones.json, stands.json, graph.json, mock_*.json, tools/</pre>
+<table><tr><th>Ce</th><th>Conventie</th></tr>
+<tr><td>Id-uri si campuri JSON</td><td><code>snake_case</code>, engleza. Nu le redenumiti.</td></tr>
+<tr><td>Python</td><td>Functii/variabile <code>snake_case</code>, fisiere <code>snake_case.py</code>.</td></tr>
+<tr><td>React</td><td>Componente <code>PascalCase.jsx</code>, hook-uri <code>useCamelCase</code>.</td></tr>
+<tr><td>Texte UI</td><td>Doar prin chei de traducere (ex. <code>t("alert.overcrowded")</code>, <code>t("zones.nibiru_arena")</code>).</td></tr>
+<tr><td>Comentarii, commit-uri</td><td>In engleza, scurte.</td></tr></table>
+
+<h2>8. Ce face fiecare</h2>
+<div class="role"><b class="t">P1 – Ada: detectie (YOLO) · branch <code>feat/detection</code> · folder <code>detection/</code></b>
+<ul><li><b>Construiesti:</b> script care citeste video cu OpenCV, ruleaza YOLOv8n pe CPU, numara clasa <code>person</code> si trimite un <code>POST /api/detections</code> pe zona (JSON din 5.2).</li>
+<li><b>Clipurile alese:</b> „Inside NIBIRU at Night” youtube.com/watch?v=Y-8By2uWtWI (walking tour la nivelul ochilor, cel mai bun pentru YOLOv8n; incepe real la 2:47; multime densa la 49:49 si 65:33) si drona la apus youtube.com/watch?v=QeeWpmvAj04 (oamenii sunt mici: tiling/SAHI sau doar overview). Le descarci local cu <code>yt-dlp</code> (comenzile in <code>nibiru/video/README.md</code>). Fallback: <code>fallback-opencv-vtest.avi</code>.</li>
+<li><b>Zone:</b> un segment de clip = o zona (<code>source</code> = id-ul clipului), <code>count = frame_count * scale[zone_id]</code>.</li>
+<li><b>Sfaturi CPU:</b> <code>yolov8n.pt</code>, <code>imgsz=640</code> sau mai mic, 1 cadru din N.</li>
+<li><b>Plan B:</b> salvezi numaratorile precalculate intr-un fisier ca serverul sa le redea fara camera.</li>
+<li><b>Depinzi de:</b> Alex (POST). Pana e gata, printezi JSON-ul.</li></ul></div>
+
+<div class="role"><b class="t">P2 – Vlad: predictie · branch <code>feat/prediction</code> · folder <code>prediction/</code></b>
+<ul><li><b>Construiesti:</b> <code>prediction/predict.py</code> cu functia exacta din 5.5.</li>
+<li><b>Date:</b> <code>history.csv</code> + <code>events.csv</code> (sectiunea 6), cu README.</li>
+<li><b>Abordare simpla:</b> profil pe ora (media <code>people_count</code> pe zona, zi de festival sau nu, <code>minutes_since_open</code>) + corectie din prezent (raport intre ce vezi acum si profil) + boost la headliner. Niciodata negativ.</li>
+<li><b>Test:</b> antrenezi pe 16–24 iul, verifici pe 25–26 (sau pe <code>--seed 7</code>). Masori MAE la 15/30/60 min.</li>
+<li><b>Depinzi de:</b> nimeni. Alex importa functia, deci nu schimba semnatura.</li></ul></div>
+
+<div class="role"><b class="t">P3 – Alex (lead): server, rutare, integrare · branch <code>feat/backend</code> · foldere <code>backend/</code>, <code>shared/</code></b>
+<ul><li><b>Construiesti:</b> FastAPI cu endpoint-urile din 5, CORS pentru <code>localhost:5173</code>, stare in memorie, handler de erori.</li>
+<li><b>Calculezi:</b> density, level, trend, wait, alerte (formule din 6); <code>predict()</code> pentru +15/+30/+60 (cache 10 s); ruta Dijkstra pe <code>graph.json</code>.</li>
+<li><b>Mod replay:</b> <code>CROWDWISE_MODE=replay|live|mixed</code>, <code>REPLAY_START</code>, <code>REPLAY_SPEED</code>.</li>
+<li><b>Mai faci:</b> <code>shared/</code> (contract, mock-uri), review si merge la PR-uri.</li></ul></div>
+
+<div class="role"><b class="t">P4 – Alexia: harta · branch <code>frontend-map</code> · foldere <code>frontend/src/map/</code>, <code>src/api.js</code></b>
+<ul><li><b>Construiesti:</b> MapView cu react-leaflet pe imaginea oficiala (<code>CRS.Simple</code>, 4. Harta in frontend): cele 17 zone (cerc/marker la <code>x</code>,<code>y</code>) colorate dupa <code>level</code>, linia rutei din <code>points</code>, click pe zona, optional standurile.</li>
+<li><b>Tot tu:</b> <code>src/api.js</code>, singurul loc cu <code>fetch</code>: zones, stands, state (polling 2 s), route, cu <code>USE_MOCK</code>.</li>
+<li><b>Atentie:</b> <code>mockData.js</code> vechi (15 zone, alte id-uri) nu se mai foloseste.</li>
+<li><b>Depinzi de:</b> Alex (mock-uri / API). Maria foloseste functiile din <code>api.js</code>.</li></ul></div>
+
+<div class="role"><b class="t">P5 – Maria: interfata, slider de timp, RO/EN, pitch · branch <code>feat/frontend-ui</code> · folder <code>frontend/src/ui/</code></b>
+<ul><li><b>Construiesti:</b> panoul lateral (count, density, level, trend, coada, alerte), slider-ul Acum / +15 / +30 / +60 (schimba <code>minutes_ahead</code>), alegerea from/to (arati <code>eta_minutes</code>, <code>walk_minutes</code>, <code>avoided</code>), toggle RO/EN cu numele celor 17 zone.</li>
+<li><b>Date:</b> doar prin <code>src/api.js</code>. Cand <code>is_prediction</code> e true, arati clar ca e estimare.</li>
+<li><b>Pitch:</b> prezentarea si scriptul demo-ului. Fraza pentru juriu despre date: „Nu exista date publice pe zona si pe minut, asa ca am simulat istoricul pornind de la date reale NIBIRU; in productie aceleasi coloane vin de la camerele noastre cu YOLO.”</li>
+<li><b>Depinzi de:</b> Alexia, Alex. <code>App.jsx</code> il editeaza o singura persoana odata.</li></ul></div>
+
+<h2>9. Reguli de lucru (git)</h2>
+<ul><li>Nimeni nu da push direct pe <code>main</code>. Branch-ul tau → Pull Request → Alex face merge.</li>
+<li>PR-uri mici si dese (la 3–4 ore). Inainte: <code>git pull origin main</code> si verifici ca porneste.</li>
+<li>Schimbari in <code>shared/</code> (contract, zone, mock-uri) <b>doar cu anunt la toata echipa</b>.</li>
+<li>Nu redenumesti campuri JSON sau id-uri fara sa actualizezi <code>shared/contract.md</code>.</li>
+<li>Nu atingi folderele altora fara sa-i intrebi. Simplu: config hardcodat, JSON, stare in memorie.</li>
+<li>Demo plan B: merge fara camera si fara internet (video descarcat, detectii precalculate, mod replay).</li></ul>
+
+<h2>10. Puncte de verificare</h2>
+<table><tr><th>Cand</th><th>Ce trebuie sa mearga</th></tr>
+<tr><td>Ora 4</td><td>Frontend-ul merge pe mock-urile din <code>shared/</code> (harta oficiala + 17 zone colorate).</td></tr>
+<tr><td>Ora 10</td><td>Server real: replay din <code>history.csv</code> + detectii venite de la YOLO.</td></tr>
+<tr><td>Ora 18</td><td>Feature freeze: doar fix-uri.</td></tr>
+<tr><td>Ora 22</td><td>Repetam prezentarea.</td></tr></table>
+
+<h2>11. Inca de confirmat (nu le alegeti singuri)</h2>
+<ul><li>Formulele din sectiunea 6 (praguri trend, parametri coada, factorul de aglomeratie) – propuse de Alex, se aproba la sedinta.</li>
+<li>Muchiile din <code>graph.json</code> (ce zone sunt vecine pe harta) – de verificat pe harta.</li>
+<li>Capacitatile zonelor raman estimari: le ajustam doar daca ceva arata absurd in demo.</li>
+<li>Ce segmente din clipuri corespund caror zone si factorul <code>scale</code> pe zona (Ada + Alex).</li></ul>
+<div class="warn">Daca AI-ul tau are nevoie de un raspuns aici, intreaba echipa. Decizia finala ajunge in <code>shared/contract.md</code>.</div>
+</body></html>

@@ -1,0 +1,161 @@
+{
+  "_note": "Undirected. walk_minutes = straight distance (lat/lng) x 1.3 / 70 m per min, min 1. PROPOSAL, check against the map.",
+  "edges": [
+    {
+      "from": "parking_bus",
+      "to": "entrance_nw",
+      "meters": 324,
+      "walk_minutes": 4.6
+    },
+    {
+      "from": "camping",
+      "to": "entrance_nw",
+      "meters": 173,
+      "walk_minutes": 2.5
+    },
+    {
+      "from": "entrance_nw",
+      "to": "beer_garden",
+      "meters": 134,
+      "walk_minutes": 1.9
+    },
+    {
+      "from": "entrance_nw",
+      "to": "amusement_park",
+      "meters": 182,
+      "walk_minutes": 2.6
+    },
+    {
+      "from": "beer_garden",
+      "to": "amusement_park",
+      "meters": 121,
+      "walk_minutes": 1.7
+    },
+    {
+      "from": "beer_garden",
+      "to": "medical",
+      "meters": 100,
+      "walk_minutes": 1.4
+    },
+    {
+      "from": "beer_garden",
+      "to": "roller_rink",
+      "meters": 103,
+      "walk_minutes": 1.5
+    },
+    {
+      "from": "medical",
+      "to": "roller_rink",
+      "meters": 57,
+      "walk_minutes": 1.0
+    },
+    {
+      "from": "roller_rink",
+      "to": "planet_park",
+      "meters": 152,
+      "walk_minutes": 2.2
+    },
+    {
+      "from": "amusement_park",
+      "to": "sports_courts",
+      "meters": 145,
+      "walk_minutes": 2.1
+    },
+    {
+      "from": "sports_courts",
+      "to": "food_court",
+      "meters": 106,
+      "walk_minutes": 1.5
+    },
+    {
+      "from": "sports_courts",
+      "to": "planet_park",
+      "meters": 176,
+      "walk_minutes": 2.5
+    },
+    {
+      "from": "planet_park",
+      "to": "nibiru_arena",
+      "meters": 214,
+      "walk_minutes": 3.1
+    },
+    {
+      "from": "food_court",
+      "to": "nibiru_square",
+      "meters": 112,
+      "walk_minutes": 1.6
+    },
+    {
+      "from": "food_court",
+      "to": "central_stage",
+      "meters": 197,
+      "walk_minutes": 2.8
+    },
+    {
+      "from": "nibiru_square",
+      "to": "comedy_club",
+      "meters": 82,
+      "walk_minutes": 1.2
+    },
+    {
+      "from": "nibiru_square",
+      "to": "fashion_street",
+      "meters": 144,
+      "walk_minutes": 2.1
+    },
+    {
+      "from": "nibiru_square",
+      "to": "nibiru_arena",
+      "meters": 191,
+      "walk_minutes": 2.7
+    },
+    {
+      "from": "central_stage",
+      "to": "fashion_street",
+      "meters": 134,
+      "walk_minutes": 1.9
+    },
+    {
+      "from": "fashion_street",
+      "to": "hype_play",
+      "meters": 175,
+      "walk_minutes": 2.5
+    },
+    {
+      "from": "fashion_street",
+      "to": "entrance_se",
+      "meters": 284,
+      "walk_minutes": 4.1
+    },
+    {
+      "from": "comedy_club",
+      "to": "hype_play",
+      "meters": 75,
+      "walk_minutes": 1.1
+    },
+    {
+      "from": "comedy_club",
+      "to": "nibiru_arena",
+      "meters": 159,
+      "walk_minutes": 2.3
+    },
+    {
+      "from": "hype_play",
+      "to": "nibiru_arena",
+      "meters": 160,
+      "walk_minutes": 2.3
+    },
+    {
+      "from": "hype_play",
+      "to": "entrance_se",
+      "meters": 171,
+      "walk_minutes": 2.4
+    },
+    {
+      "from": "nibiru_arena",
+      "to": "entrance_se",
+      "meters": 293,
+      "walk_minutes": 4.2
+    }
+  ]
+}
