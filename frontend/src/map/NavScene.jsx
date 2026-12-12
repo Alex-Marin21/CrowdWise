@@ -129,6 +129,7 @@ export default function NavScene({ map, mapHeight, line, following, heat, labels
         flight.current = {
           scene,
           start(newLine) {
+            map.stop() // the flat map may still be flying to the route preview
             if (walk.current?.line !== newLine) walk.current = startWalk(newLine)
             scene.controls.enabled = true
             fly('in')
