@@ -15,6 +15,7 @@ SHARED = replay.ROOT / "shared"
 def freeze(monkeypatch, iso):
     monkeypatch.setattr(replay.clock, "now", lambda: datetime.fromisoformat(iso))
     monkeypatch.setattr(crowd, "_cache", None)
+    monkeypatch.setattr(crowd, "_rain_cache", None)
 
 
 def real_future(zone_id, history, minutes_ahead):
@@ -85,6 +86,12 @@ def test_static_lists():
     ("/api/route?from=entrance_se", 400, "missing_parameter"),
     ("/api/route?from=entrance_se&to=main_stage", 404, "unknown_zone"),
     ("/api/route?from=entrance_se&to=camping&minutes_ahead=5", 400, "invalid_minutes_ahead"),
+    ("/api/evacuation?incident_zone=main_stage", 404, "unknown_zone"),
+    ("/api/evacuation?minutes_ahead=5", 400, "invalid_minutes_ahead"),
+    ("/api/state?rain_start=2026-07-17T23:40:00", 400, "invalid_rain"),
+    ("/api/state?rain_start=tonight&rain_end=2026-07-18T01:30:00", 400, "invalid_rain"),
+    ("/api/state?rain_start=2026-07-18T01:30:00&rain_end=2026-07-17T23:40:00", 400, "invalid_rain"),
+    ("/api/state?rain_start=2026-07-17T23:40:00Z&rain_end=2026-07-18T01:30:00Z", 400, "invalid_rain"),
     ("/api/nope", 404, "not_found"),
 ])
 def test_errors(url, status, code):
@@ -122,3 +129,45 @@ def test_queues_follow_the_crowd_and_the_zone_wait(monkeypatch):
     assert all(7 <= q["wait_minutes"] <= 20 for q in full)
     food_court = [q["wait_minutes"] for q in full if q["zone_id"] == "food_court"]
     assert abs(sum(food_court) / len(food_court) - crowd.wait_minutes("food", 8000)) <= 2
+
+
+RAIN = "&rain_start=2026-07-17T23:40:00&rain_end=2026-07-18T01:30:00"
+
+
+def test_rain_moves_people_and_adds_an_alert(monkeypatch):
+    freeze(monkeypatch, "2026-07-17T23:30:00")
+    get = lambda m, rain="": client.get(f"/api/state?minutes_ahead={m}{rain}").json()
+    count = lambda body, zone: next(z["count"] for z in body["zones"] if z["id"] == zone)
+    dry, wet = get(30), get(30, RAIN)
+    assert dry.keys() == wet.keys()
+    assert count(wet, "planet_park") < count(dry, "planet_park")
+    assert count(wet, "food_court") > count(dry, "food_court")
+
+    assert get(0, RAIN)["zones"] == get(0)["zones"]  # a forecast does not change the present
+    rain_alerts = lambda body: [a["zone_id"] for a in body["alerts"] if a["type"] == "rain_crowding"]
+    assert (rain_alerts(get(0)), rain_alerts(get(0, RAIN))) == ([], ["food_court"])
+    assert get(30) == dry  # asking with rain leaves the normal answer alone
+
+
+def test_broken_weather_falls_back_to_predict(monkeypatch):
+    freeze(monkeypatch, "2026-07-17T23:30:00")
+    monkeypatch.setattr(crowd, "predict_with_rain", lambda z, h, m, r: 1 / 0)
+    assert client.get("/api/state?minutes_ahead=30" + RAIN).json() == client.get("/api/state?minutes_ahead=30").json()
+
+
+@pytest.mark.parametrize("minutes", [0, 30])
+def test_evacuation_uses_the_people_of_the_state(monkeypatch, minutes):
+    freeze(monkeypatch, "2026-07-17T23:15:00")
+    plan = client.get(f"/api/evacuation?incident_zone=nibiru_arena&minutes_ahead={minutes}").json()
+    state = client.get(f"/api/state?minutes_ahead={minutes}").json()
+    assert (plan["time"], plan["incident_zone"], plan["cut_off"]) == (state["time"], "nibiru_arena", [])
+    assert {z["zone_id"]: z["people"] for z in plan["zones"]} == {
+        z["id"]: z["count"] for z in state["zones"] if z["id"] not in ("camping", "parking_bus") and z["count"]}
+    assert all("nibiru_arena" not in z["path"] for z in plan["zones"] if z["zone_id"] != "nibiru_arena")
+
+
+def test_evacuation_for_every_incident_zone(monkeypatch):
+    freeze(monkeypatch, "2026-07-17T23:15:00")
+    for zone in [None, *crowd.ZONE_IDS]:
+        r = client.get("/api/evacuation", params={"incident_zone": zone} if zone else {})
+        assert (r.status_code, r.json()["incident_zone"]) == (200, zone)

@@ -15,6 +15,14 @@ except Exception as e:  # a broken prediction module must not stop the server
     log.warning("prediction.predict not available, using flat predictions: %s", e)
     predict = None
 
+try:
+    from prediction.weather import predict_with_rain
+except Exception as e:
+    log.warning("prediction.weather not available, rain forecasts are ignored: %s", e)
+    predict_with_rain = None
+
+Rain = tuple[str, str]  # (start, end) of the forecast rain, local ISO strings
+
 ZONES = json.loads((replay.ROOT / "shared" / "zones.json").read_text(encoding="utf-8"))["zones"]
 ZONE_IDS = {z["id"] for z in ZONES}
 STANDS = json.loads((replay.ROOT / "shared" / "stands.json").read_text(encoding="utf-8"))["stands"]
@@ -59,8 +67,13 @@ def stand_queues(density_by_zone: dict[str, float]) -> list[dict]:
     return queues
 
 
-def predict_zone(zone_id: str, history: list[dict], minutes_ahead: int) -> int:
-    """Vlad's predict(), or the last known value if it is missing or fails."""
+def predict_zone(zone_id: str, history: list[dict], minutes_ahead: int, rain: Rain | None = None) -> int:
+    """Vlad's predict() (with a rain forecast: predict_with_rain()), or the last known value if it is missing or fails."""
+    if rain and predict_with_rain is not None:
+        try:
+            return max(0, int(predict_with_rain(zone_id, history, minutes_ahead, rain)))
+        except Exception:
+            log.exception("predict_with_rain() failed for %s +%d min", zone_id, minutes_ahead)
     if predict is not None:
         try:
             return max(0, int(predict(zone_id, history, minutes_ahead)))
@@ -69,7 +82,7 @@ def predict_zone(zone_id: str, history: list[dict], minutes_ahead: int) -> int:
     return history[-1]["count"]
 
 
-def predict_all(now: datetime) -> dict[int, dict[str, int]]:
+def predict_all(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, int]]:
     steps = [replay.floor_step(now) - i * replay.STEP for i in range(12, -1, -1)]  # last 60 min
     past = [(t, counts) for t in steps if (counts := replay.counts_at(t))]
     result = {m: {} for m in MINUTES_AHEAD if m > 0}
@@ -77,7 +90,7 @@ def predict_all(now: datetime) -> dict[int, dict[str, int]]:
         zid = zone["id"]
         history = [{"timestamp": t.isoformat(), "count": counts[zid]} for t, counts in past]
         for m in result:
-            result[m][zid] = predict_zone(zid, history, m)
+            result[m][zid] = predict_zone(zid, history, m, rain)
     return result
 
 
@@ -92,10 +105,22 @@ def predictions(now: datetime) -> dict[int, dict[str, int]]:
     return cached[1]
 
 
-def get_state(minutes_ahead: int) -> dict:
+_rain_cache: tuple[float, Rain, dict[int, dict[str, int]]] | None = None  # only the last forecast asked for
+
+
+def rain_predictions(now: datetime, rain: Rain) -> dict[int, dict[str, int]]:
+    global _rain_cache
+    cached = _rain_cache
+    if cached is None or cached[1] != rain or time.monotonic() - cached[0] >= PREDICTION_TTL:
+        cached = _rain_cache = (time.monotonic(), rain, predict_all(now, rain))
+    return cached[2]
+
+
+def get_state(minutes_ahead: int, rain: Rain | None = None) -> dict:
     now = replay.clock.now()
     current = replay.counts_at(now)
-    predicted = predictions(now)
+    dry = predictions(now)
+    predicted = rain_predictions(now, rain) if rain else dry
     by_minutes = {0: current, **predicted}
 
     counts = by_minutes[minutes_ahead]
@@ -121,7 +146,8 @@ def get_state(minutes_ahead: int) -> dict:
         if level(density) == "high":
             overcrowded.append(alert(zid, "overcrowded", 0))
         elif minutes_ahead == 0 and level(predicted[30][zid] / capacity) == "high":
-            will_be_crowded.append(alert(zid, "will_be_crowded", 30))
+            because_of_rain = level(dry[30][zid] / capacity) != "high"
+            will_be_crowded.append(alert(zid, "rain_crowding" if because_of_rain else "will_be_crowded", 30))
 
     return {
         "time": (now + timedelta(minutes=minutes_ahead)).isoformat(),
