@@ -6,7 +6,6 @@ import { uiInsets } from './layout.js'
 
 // Evacuation mode on the map (plan = GET /api/evacuation, Vlad's model):
 //  - the incident zone: red, pulsing, nobody walks through it
-//  - every zone's way out: thin green arrows-lines to its gate
 //  - YOUR way out: thick green line, from "You" to your gate
 //  - the gates: EXIT + how many people go there + when it is clear
 const EVAC_COLOR = '#16a34a'
@@ -54,20 +53,6 @@ export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t })
   const incident = zoneById[plan.incident_zone]
   return (
     <>
-      {/* everybody's way out (thin) */}
-      {plan.zones
-        .filter((z) => z.zone_id !== meZone && z.path.length > 1)
-        .map((z) => {
-          const pts = line(z.path)
-          return pts ? (
-            <Polyline
-              key={`evac-${z.zone_id}`}
-              positions={pts.map(toLatLng)}
-              pathOptions={{ color: EVAC_COLOR, weight: 4, opacity: 0.45, dashArray: '2 10', lineCap: 'round', className: 'evac-flow' }}
-            />
-          ) : null
-        })}
-
       {/* your way out (thick) */}
       {myLine && (
         <>
