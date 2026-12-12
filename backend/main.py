@@ -1,5 +1,4 @@
 """CrowdWise API. JSON shapes and error codes: shared/contract.md."""
-import json
 from http import HTTPStatus
 
 import networkx as nx
@@ -10,8 +9,6 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import crowd, replay, routing
-
-STANDS = json.loads((replay.ROOT / "shared" / "stands.json").read_text(encoding="utf-8"))["stands"]
 
 app = FastAPI(title="CrowdWise AI")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
@@ -72,9 +69,9 @@ def zones():
 @app.get("/api/stands")
 def stands(zone_id: str | None = None):
     if zone_id is None:
-        return STANDS
+        return crowd.STANDS
     check_zone(zone_id)
-    return [s for s in STANDS if s["zone_id"] == zone_id]
+    return [s for s in crowd.STANDS if s["zone_id"] == zone_id]
 
 
 @app.get("/api/state")

@@ -111,3 +111,13 @@ def test_every_pair_of_zones_has_a_route(monkeypatch):
             assert (body["path"][0], body["path"][-1]) == (a, b)
             if a == b:
                 assert (body["path"], body["eta_minutes"], body["walk_minutes"], body["avoided"]) == ([a], 0, 0, [])
+
+
+def test_queues_follow_the_crowd_and_the_zone_wait(monkeypatch):
+    stands = {s["id"]: s for s in crowd.QUEUE_STANDS}
+    assert len(stands) == len(crowd.QUEUE_STANDS)
+    full = crowd.stand_queues({z: 1.0 for z in crowd.ZONE_IDS})
+    assert {q["wait_minutes"] for q in crowd.stand_queues({z: 0.0 for z in crowd.ZONE_IDS})} == {0}
+    assert all(7 <= q["wait_minutes"] <= 20 for q in full)
+    food_court = [q["wait_minutes"] for q in full if q["zone_id"] == "food_court"]
+    assert abs(sum(food_court) / len(food_court) - crowd.wait_minutes("food", 8000)) <= 2

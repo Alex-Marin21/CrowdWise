@@ -3,6 +3,7 @@ import json
 import logging
 import time
 from datetime import datetime, timedelta
+from zlib import crc32
 
 from . import replay
 
@@ -16,11 +17,14 @@ except Exception as e:  # a broken prediction module must not stop the server
 
 ZONES = json.loads((replay.ROOT / "shared" / "zones.json").read_text(encoding="utf-8"))["zones"]
 ZONE_IDS = {z["id"] for z in ZONES}
+STANDS = json.loads((replay.ROOT / "shared" / "stands.json").read_text(encoding="utf-8"))["stands"]
+QUEUE_STANDS = [s for s in STANDS if s["category"] in ("food", "coffee", "nightlife") and s["zone_id"]]
 
 MINUTES_AHEAD = (0, 15, 30, 60)
 PREVIOUS = {15: 0, 30: 15, 60: 30}  # what the trend compares each prediction with
 PREDICTION_TTL = 10  # seconds
 QUEUE = {"entrance": (1.0, 100), "food": (0.15, 90)}  # type -> (queue_share, served_per_min)
+FULL_ZONE_WAIT = 8000 * 0.15 / 90  # minutes at an average stand when its zone is full (same as food_court)
 
 
 def level(density: float) -> str:
@@ -37,6 +41,22 @@ def wait_minutes(zone_type: str, count: int) -> int | None:
         return None
     share, served_per_min = QUEUE[zone_type]
     return round(count * share / served_per_min)
+
+
+def popularity(stand_id: str) -> float:
+    """0.5 to 1.5, fixed per stand. Invented: there is no public data about individual stands."""
+    return 0.5 + crc32(stand_id.encode()) % 101 / 100
+
+
+def stand_queues(density_by_zone: dict[str, float]) -> list[dict]:
+    """Estimated queue at each food, coffee and nightlife stand, from how full its zone is."""
+    queues = []
+    for s in QUEUE_STANDS:
+        minutes = round(FULL_ZONE_WAIT * min(density_by_zone[s["zone_id"]], 1.2) * popularity(s["id"]))
+        queues.append({"stand_id": s["id"], "zone_id": s["zone_id"], "category": s["category"],
+                       "wait_minutes": minutes,
+                       "queue_level": "high" if minutes >= 10 else "medium" if minutes >= 5 else "low"})
+    return queues
 
 
 def predict_zone(zone_id: str, history: list[dict], minutes_ahead: int) -> int:
@@ -110,6 +130,7 @@ def get_state(minutes_ahead: int) -> dict:
         "mode": "replay",
         "zones": zones,
         "alerts": overcrowded + will_be_crowded,
+        "queues": stand_queues({z["id"]: counts[z["id"]] / z["capacity"] for z in ZONES}),
     }
 
 

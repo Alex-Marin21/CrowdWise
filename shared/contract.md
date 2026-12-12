@@ -1,11 +1,11 @@
-# CrowdWise: contractul API (v1.1)
+# CrowdWise: contractul API (v1.2)
 
 > **Regula:** schimbari doar cu anunt la toata echipa.
 > Fisierul asta e sursa unica de adevar pentru id-uri de zone, endpoint-uri, campuri JSON, formule si mock-uri.
 > Daca `CLAUDE.md`, brief-ul PDF sau codul nu se potrivesc cu el, **contractul castiga**.
 > Orice schimbare: anunti pe grupul echipei, cresti versiunea (v1.1, v1.2...) si scrii ce s-a schimbat in sectiunea 11.
 
-Status: **v1.1, propunere pentru aprobare** (Alex). Partile marcate *PROPUNERE* sunt formule de aprobat la sedinta; dupa aprobare scoatem marcajul.
+Status: **v1.2, propunere pentru aprobare** (Alex). Partile marcate *PROPUNERE* sunt formule de aprobat la sedinta; dupa aprobare scoatem marcajul.
 
 ---
 
@@ -132,6 +132,9 @@ Starea tuturor celor **17 zone** + alerte. Aceeasi forma pentru acum si pentru p
   "alerts": [
     {"zone_id": "nibiru_arena", "level": "high", "type": "overcrowded",
      "message_key": "alert.overcrowded", "in_minutes": 0}
+  ],
+  "queues": [
+    {"stand_id": "5_to_go", "zone_id": "food_court", "category": "coffee", "wait_minutes": 4, "queue_level": "low"}
   ]
 }
 ```
@@ -146,6 +149,9 @@ Starea tuturor celor **17 zone** + alerte. Aceeasi forma pentru acum si pentru p
 | `alerts[].type` | `"overcrowded"` (e rosu acum / la momentul cerut) sau `"will_be_crowded"` (doar la `minutes_ahead=0`: va fi rosu in 30 min) |
 | `alerts[].message_key` | `"alert.overcrowded"` / `"alert.will_be_crowded"`, cheie in `ro.json`/`en.json` |
 | `alerts[].in_minutes` | `0` sau `30` |
+| `queues[]` | coada estimata la fiecare stand cu `category` `food`, `coffee` sau `nightlife` care are `zone_id` (formula 6.6). `stand_id` = `id` din `stands.json` |
+| `queues[].wait_minutes` | int, minute de stat la coada |
+| `queues[].queue_level` | `"low"` sub 5 min / `"medium"` 5-9 min / `"high"` de la 10 min |
 
 `zones` are mereu 17 elemente, in ordinea din `zones.json`.
 
@@ -253,6 +259,14 @@ Densitatile `d` sunt cele de la `minutes_ahead` (deci ruta "peste 30 min" folose
 - `overcrowded`: orice zona cu `level == "high"` la momentul cerut.
 - `will_be_crowded`: doar la `minutes_ahead = 0`, zona care acum nu e rosie dar predictia la +30 e rosie.
 
+### 6.6 Cozile pe stand (`queues`)
+
+```
+popularity(stand) = 0.5 + crc32(stand_id) % 101 / 100      # intre 0.5 si 1.5, fix pentru fiecare stand
+wait_minutes      = round(13.33 * min(density_zona, 1.2) * popularity)     # 13.33 = 8000 * 0.15 / 90
+```
+13.33 min e coada medie la food court plin (formula 6.3). `popularity` e **inventata**, ca standurile din aceeasi zona sa nu aiba toate aceeasi coada: nu exista date publice pe stand.
+
 ## 7. Erori
 
 Acelasi format pentru toate erorile (handler propriu in FastAPI, inlocuieste formatul default `detail`):
@@ -312,6 +326,7 @@ Singura sursa de date e `nibiru/data/history.csv` (date simulate), redat de serv
 |---|---|---|
 | v1.0 | 2026-12-11 | Prima versiune: 17 zone reale NIBIRU, harta oficiala CRS.Simple, API `minutes_ahead`, Dijkstra, formule propuse. |
 | v1.1 | 2026-12-12 | Fara camere: aplicatia merge doar pe `history.csv`. Scoase `POST /api/detections`, modurile `live`/`mixed` (`CROWDWISE_MODE`), `source: "camera"` si eroarea `invalid_payload`. Adaugata eroarea `not_found`. Graful si datele se citesc direct din `shared/` si `nibiru/data/`, fara copii in `backend/data/`. Pentru frontend si predictie JSON-ul ramane la fel. |
+| v1.2 | 2026-12-12 | Camp nou `queues` in `GET /api/state`: coada estimata pe stand (formula 6.6). Restul campurilor raman la fel; mock-urile au si ele `queues`. |
 
 ## 12. Ce e acum depasit (fata de documentele vechi)
 

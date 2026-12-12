@@ -78,7 +78,7 @@ Levels: `low` density < 0.5 (green), `medium` 0.5 to < 0.8 (yellow), `high` >= 0
 
 1. `GET /api/zones`: static zone list, loaded once.
 2. `GET /api/stands`: static stand list (optional layer).
-3. `GET /api/state?minutes_ahead=0`: current or predicted state of all 17 zones + alerts, same shape either way.
+3. `GET /api/state?minutes_ahead=0`: current or predicted state of all 17 zones + alerts + estimated queue per food/coffee/nightlife stand, same shape either way.
 4. `GET /api/route?from=entrance_se&to=nibiru_arena&minutes_ahead=0`: `path` (zone ids), `points` ([x,y] on the map image), `coords` ([lat,lng]), `eta_minutes`, `avoided`.
    `from` is a Python keyword: use `Query(alias="from")` in FastAPI.
 5. Prediction function (Vlad): `predict(zone_id: str, history: list[dict], minutes_ahead: int) -> int`.

@@ -3,6 +3,7 @@ Also the reference implementation of the formulas in shared/contract.md (section
 Run from shared/:  python tools/make_mocks.py
 """
 import json, math
+from zlib import crc32
 from pathlib import Path
 import pandas as pd
 import networkx as nx
@@ -11,6 +12,8 @@ HERE = Path(__file__).resolve().parent.parent
 NIBIRU = HERE.parent / "nibiru"
 ZONES = json.loads((HERE / "zones.json").read_text())["zones"]
 Z = {z["id"]: z for z in ZONES}
+STANDS = json.loads((HERE / "stands.json").read_text())["stands"]
+QUEUE_STANDS = [s for s in STANDS if s["category"] in ("food", "coffee", "nightlife") and s["zone_id"]]
 
 # ---- graph (proposal) ----
 EDGES = [
@@ -59,6 +62,21 @@ def wait_minutes(zone, count):
     share, rate = QUEUE[zone["type"]]
     return round(count * share / rate)
 
+FULL_ZONE_WAIT = 8000 * 0.15 / 90  # minutes at an average stand when its zone is full (same as food_court)
+def popularity(stand_id: str) -> float:
+    """0.5 to 1.5, fixed per stand. Invented: there is no public data about individual stands."""
+    return 0.5 + crc32(stand_id.encode()) % 101 / 100
+
+def stand_queues(density_by_zone: dict[str, float]) -> list[dict]:
+    """Estimated queue at each food, coffee and nightlife stand, from how full its zone is."""
+    queues = []
+    for s in QUEUE_STANDS:
+        minutes = round(FULL_ZONE_WAIT * min(density_by_zone[s["zone_id"]], 1.2) * popularity(s["id"]))
+        queues.append({"stand_id": s["id"], "zone_id": s["zone_id"], "category": s["category"],
+                       "wait_minutes": minutes,
+                       "queue_level": "high" if minutes >= 10 else "medium" if minutes >= 5 else "low"})
+    return queues
+
 def crowd_factor(d):
     return 1 + 2 * min(d, 1.2) ** 2
 
@@ -96,7 +114,8 @@ def state(m):
                 alerts.append({"zone_id": zid, "level": "high", "type": "will_be_crowded",
                                "message_key": "alert.will_be_crowded", "in_minutes": 30})
     return {"time": t.strftime("%Y-%m-%dT%H:%M:%S"), "minutes_ahead": m, "is_prediction": m > 0,
-            "mode": "replay", "zones": zones, "alerts": alerts}
+            "mode": "replay", "zones": zones, "alerts": alerts,
+            "queues": stand_queues({zid: c[zid] / z["capacity"] for zid, z in Z.items()})}
 
 for m in (0, 15, 30, 60):
     (HERE / f"mock_state_{m}.json").write_text(json.dumps(state(m), indent=2))
