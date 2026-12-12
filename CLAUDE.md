@@ -9,19 +9,22 @@ It shows how crowded each zone is **now and 15/30/60 minutes ahead**, and sugges
 ## How it fits together
 
 ```
-video + YOLO (detection/) --POST /api/detections--> FastAPI server (backend/) --GET /api/state, /api/route--> React app (frontend/)
-                                                          |
-                                                predict() from prediction/
+nibiru/data/history.csv (synthetic) --> FastAPI server (backend/) --GET /api/state, /api/route--> React app (frontend/)
+                                               |
+                                     predict() from prediction/
+
+video + YOLO (detection/): separate demo that counts people on a clip, NOT connected to the server
 ```
 
 - The server is the single source of truth: it computes density, level, trend, wait, predictions and routes. The frontend only displays.
 - Frontend polls `GET /api/state` every 2s (no WebSockets).
 - Prediction is a plain Python function imported by the server, not a separate service.
-- **Plan B / replay:** the server can replay `history.csv` (synthetic data) on an accelerated clock, so the demo runs with no camera and no network.
+- **Data = replay:** we have no cameras. The server replays `history.csv` (synthetic data) on an accelerated clock; it is the app's only data source.
+- **Detection is a standalone demo** on a video, to show that counting people with YOLO works. Nothing in the app depends on it.
 
 ## Stack
 
-- **Detection:** Python, ultralytics YOLOv8n on **CPU** (no dedicated GPU), OpenCV. Counts people (class `person`) per zone from video.
+- **Detection:** Python, ultralytics YOLOv8n on **CPU** (no dedicated GPU), OpenCV. Counts people (class `person`) in a video clip.
 - **Prediction:** Python, pandas. Simple and explainable beats clever.
 - **Backend:** FastAPI. Routing = **Dijkstra** via NetworkX (`nx.shortest_path(G, a, b, weight="cost")`), edge cost = walk time x crowd factor.
 - **Frontend:** React + Vite + Tailwind + react-leaflet, installable PWA. The map is the **official NIBIRU map image** as background
@@ -31,15 +34,15 @@ video + YOLO (detection/) --POST /api/detections--> FastAPI server (backend/) --
 ## Repo layout
 
 ```
-detection/     Ada    YOLO scripts, send POST /api/detections
+detection/     Ada    YOLO demo on a video, not connected to the server
 prediction/    Vlad   predict.py with predict()
 backend/       Alex   FastAPI app, NetworkX routing
-  data/        Alex   history.csv, events.csv (replay + prediction), copies of shared/zones.json, graph.json
 frontend/      Alexia + Maria  React/Vite
   public/harta.jpg    official map image (1920x1008)
   src/map/     Alexia MapView and map layers
   src/ui/      Maria  side panel, time slider, RO/EN
   src/api.js   Alexia the only place that calls fetch
+nibiru/        all    data/ (history.csv, events.csv: replay + prediction), official map, YOLO clips
 shared/        all    contract.md, zones.json, stands.json, graph.json, mock_*.json
 ```
 
@@ -75,23 +78,22 @@ Levels: `low` density < 0.5 (green), `medium` 0.5 to < 0.8 (yellow), `high` >= 0
 
 1. `GET /api/zones`: static zone list, loaded once.
 2. `GET /api/stands`: static stand list (optional layer).
-3. `POST /api/detections`: from detection, one zone per call (`zone_id`, `timestamp`, `count`, `source`).
-4. `GET /api/state?minutes_ahead=0`: current or predicted state of all 17 zones + alerts, same shape either way.
-5. `GET /api/route?from=entrance_se&to=nibiru_arena&minutes_ahead=0`: `path` (zone ids), `points` ([x,y] on the map image), `coords` ([lat,lng]), `eta_minutes`, `avoided`.
+3. `GET /api/state?minutes_ahead=0`: current or predicted state of all 17 zones + alerts + estimated queue per food/coffee/nightlife stand, same shape either way.
+4. `GET /api/route?from=entrance_se&to=nibiru_arena&minutes_ahead=0`: `path` (zone ids), `points` ([x,y] on the map image), `coords` ([lat,lng]), `eta_minutes`, `avoided`.
    `from` is a Python keyword: use `Query(alias="from")` in FastAPI.
-6. Prediction function (Vlad): `predict(zone_id: str, history: list[dict], minutes_ahead: int) -> int`.
+5. Prediction function (Vlad): `predict(zone_id: str, history: list[dict], minutes_ahead: int) -> int`.
 
 Until the server is up, the frontend works from the `shared/mock_*.json` files, which use exactly these shapes. They replace Alexia's old `mockData.js`.
 
 ## Data and assets (prepared before the hackathon)
 
-Working copies live in the project files folder `crowdwise/nibiru/` until they are committed:
+They live in `nibiru/`; the server reads `data/` directly, without copies:
 
 - `zones.json`, `stands.json`, `harta-oficiala-1920x1008.jpg` (official map) -> go to `shared/` and `frontend/public/harta.jpg`.
 - `data/`: **synthetic** prediction history for Vlad (no public per-zone data exists for any Romanian festival).
   `history.csv` = 5-min steps x 17 zones x 16-26 Jul 2026, 14:00-04:00; `events.csv` = show schedule; `generate_history.py` (seed 42, `--seed 7` for a test set); `README.md`.
   Anchored on real facts: ~70k/day at GALAXIA, 42k/day season average, program 18:00-03:00, real GALAXIA / NEBULA X lineups. Set times are invented.
-  Also used for the Plan B replay.
+  Also the data the server replays.
 - **YOLO test videos (chosen):** "Inside NIBIRU at Night" walking tour https://www.youtube.com/watch?v=Y-8By2uWtWI (eye-level crowd, best for YOLOv8n; real start 2:47)
   and the sunset drone flight https://www.youtube.com/watch?v=QeeWpmvAj04 (people are small: use tiling/SAHI, or just for the map overview).
   YouTube is blocked from the cloud: download locally with `yt-dlp` (commands in `video/README.md`). Fallback: `fallback-opencv-vtest.avi` (fixed camera, pedestrians).
@@ -104,11 +106,11 @@ Working copies live in the project files folder `crowdwise/nibiru/` until they a
 - Never rename JSON fields or zone ids without updating `shared/contract.md` and telling the team.
 - `App.jsx` is edited by one person at a time.
 - Keep it simple: this is a 24h demo. Prefer hardcoded config, JSON files and in-memory state over databases, auth or extra services.
-- **Demo plan B:** the demo must run with no camera and no network. Keep pre-recorded video / precomputed detections and the replay mode.
+- **The demo must run with no network.** Download the video clip for the YOLO demo in advance.
 
 ## Checkpoints
 
 - H+4: frontend runs on the shared mocks.
-- H+10: real server with data from detection.
+- H+10: real server with data from `history.csv`.
 - H+18: feature freeze, only fixes.
 - H+22: pitch rehearsal.

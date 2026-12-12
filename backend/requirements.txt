@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+networkx
+# tests
+pytest
+httpx

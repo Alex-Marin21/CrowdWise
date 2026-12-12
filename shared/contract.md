@@ -1,11 +1,11 @@
-# CrowdWise: contractul API (v1.0)
+# CrowdWise: contractul API (v1.2)
 
 > **Regula:** schimbari doar cu anunt la toata echipa.
 > Fisierul asta e sursa unica de adevar pentru id-uri de zone, endpoint-uri, campuri JSON, formule si mock-uri.
 > Daca `CLAUDE.md`, brief-ul PDF sau codul nu se potrivesc cu el, **contractul castiga**.
 > Orice schimbare: anunti pe grupul echipei, cresti versiunea (v1.1, v1.2...) si scrii ce s-a schimbat in sectiunea 11.
 
-Status: **v1.0, propunere pentru aprobare** (Alex). Partile marcate *PROPUNERE* sunt formule de aprobat la sedinta; dupa aprobare scoatem marcajul.
+Status: **v1.2, propunere pentru aprobare** (Alex). Partile marcate *PROPUNERE* sunt formule de aprobat la sedinta; dupa aprobare scoatem marcajul.
 
 ---
 
@@ -13,7 +13,7 @@ Status: **v1.0, propunere pentru aprobare** (Alex). Partile marcate *PROPUNERE* 
 
 - Cod, chei JSON, id-uri: **engleza**, `snake_case`. Textul afisat vine din `en.json` / `ro.json` (fara stringuri hardcodate in UI).
 - Server: FastAPI pe `http://localhost:8000`. Toate endpoint-urile incep cu `/api`. CORS deschis pentru `http://localhost:5173` (Vite).
-- Timp: ora locala (Europe/Bucharest), ISO **fara timezone**, cu secunde: `"2026-07-17T23:00:00"`. In modul replay, `time` e ceasul simulat, nu ora reala.
+- Timp: ora locala (Europe/Bucharest), ISO **fara timezone**, cu secunde: `"2026-07-17T23:00:00"`. `time` e ceasul simulat (sectiunea 10), nu ora reala.
 - `minutes_ahead`: unul din `0`, `15`, `30`, `60`. `0` = acum. Orice alta valoare = eroare 400.
 - Numere: `count` intreg; `density` float rotunjit la 2 zecimale; minutele intregi.
 - `null` inseamna "nu se aplica" (ex. `wait_minutes` la o scena), nu "lipseste". Campurile sunt mereu prezente.
@@ -77,12 +77,12 @@ Pragurile sunt doar in backend. Frontend-ul coloreaza dupa `level`, nu recalcule
 
 ### 4.1 `GET /api/health`
 
-Ca sa vezi daca serverul merge si in ce mod e.
+Ca sa vezi daca serverul merge si la ce ora simulata e.
 
 ```json
 {"status": "ok", "mode": "replay", "time": "2026-07-17T23:00:00"}
 ```
-`mode`: `"live"` (doar camere), `"replay"` (doar `history.csv`), `"mixed"` (camere unde exista, replay in rest).
+`mode` e mereu `"replay"` (datele vin din `history.csv`).
 
 ### 4.2 `GET /api/zones`
 
@@ -106,31 +106,10 @@ Optional. Fara `zone_id` intoarce toate cele 182. Raspuns = array-ul `stands` di
 ]
 ```
 
-### 4.4 `POST /api/detections` (Ada -> server)
+### 4.4 Detectia (Ada): nu trece prin API
 
-Un POST per zona, la fiecare ~5 secunde per camera.
-
-Request:
-```json
-{"zone_id": "nibiru_arena", "timestamp": "2026-07-17T23:00:00", "count": 15942, "source": "cam_night_01"}
-```
-
-| camp | tip | obligatoriu | ce e |
-|---|---|---|---|
-| `zone_id` | string | da | un id din `zones.json` |
-| `timestamp` | string ISO | da | momentul cadrului (in replay, ceasul simulat) |
-| `count` | int >= 0 | da | **oameni estimati in toata zona**, nu doar in cadru |
-| `source` | string | da | id-ul camerei/clipului (`cam_night_01`, `cam_drone_01`) |
-| `frame_count` | int | nu | cate persoane a vazut YOLO efectiv in cadru (pt debug) |
-
-`count` vs `frame_count`: camera vede doar o parte din zona, deci Ada inmulteste: `count = round(frame_count * scale[zone_id])`, cu `scale` intr-un config din `detection/` (ex. arena 40). Serverul nu stie de `scale`.
-
-Raspuns `201`:
-```json
-{"ok": true, "zone_id": "nibiru_arena", "density": 1.06, "level": "high"}
-```
-
-Serverul tine **ultima valoare per zona** (ultimul POST castiga, oricare `source`). O zona fara detectie in ultimele 60 s primeste valoarea din replay (`source: "replay"` in `/api/state`).
+`POST /api/detections` **a fost scos in v1.1**. Nu avem camere, deci aplicatia merge doar pe datele simulate din `history.csv`.
+Detectia e o demonstratie separata: scriptul din `detection/` ruleaza YOLO pe un video si arata cati oameni vede. Nu trimite nimic la server.
 
 ### 4.5 `GET /api/state?minutes_ahead=0`
 
@@ -148,11 +127,14 @@ Starea tuturor celor **17 zone** + alerte. Aceeasi forma pentru acum si pentru p
     {"id": "food_court", "count": 4105, "density": 0.51, "level": "medium",
      "trend": "stable", "wait_minutes": 7, "source": "replay"},
     {"id": "entrance_nw", "count": 231, "density": 0.12, "level": "low",
-     "trend": "stable", "wait_minutes": 2, "source": "camera"}
+     "trend": "stable", "wait_minutes": 2, "source": "replay"}
   ],
   "alerts": [
     {"zone_id": "nibiru_arena", "level": "high", "type": "overcrowded",
      "message_key": "alert.overcrowded", "in_minutes": 0}
+  ],
+  "queues": [
+    {"stand_id": "5_to_go", "zone_id": "food_court", "category": "coffee", "wait_minutes": 4, "queue_level": "low"}
   ]
 }
 ```
@@ -163,10 +145,13 @@ Starea tuturor celor **17 zone** + alerte. Aceeasi forma pentru acum si pentru p
 | `is_prediction` | `true` cand `minutes_ahead > 0`. UI-ul arata clar "estimare" |
 | `zones[].trend` | `"up"` / `"down"` / `"stable"` (formula 6.2) |
 | `zones[].wait_minutes` | int sau `null` (formula 6.3). Doar `entrance` si `food` au valoare |
-| `zones[].source` | `"camera"` (detectie live) / `"replay"` (date simulate) / `"prediction"` (cand `is_prediction`) |
+| `zones[].source` | `"replay"` (date simulate din `history.csv`) / `"prediction"` (cand `is_prediction`) |
 | `alerts[].type` | `"overcrowded"` (e rosu acum / la momentul cerut) sau `"will_be_crowded"` (doar la `minutes_ahead=0`: va fi rosu in 30 min) |
 | `alerts[].message_key` | `"alert.overcrowded"` / `"alert.will_be_crowded"`, cheie in `ro.json`/`en.json` |
 | `alerts[].in_minutes` | `0` sau `30` |
+| `queues[]` | coada estimata la fiecare stand cu `category` `food`, `coffee` sau `nightlife` care are `zone_id` (formula 6.6). `stand_id` = `id` din `stands.json` |
+| `queues[].wait_minutes` | int, minute de stat la coada |
+| `queues[].queue_level` | `"low"` sub 5 min / `"medium"` 5-9 min / `"high"` de la 10 min |
 
 `zones` are mereu 17 elemente, in ordinea din `zones.json`.
 
@@ -217,7 +202,7 @@ def predict(zone_id: str, history: list[dict], minutes_ahead: int) -> int:
 
 ## 5. Graful zonelor (rutare)
 
-Fisier: **`shared/graph.json`** (copie in `backend/data/`). Neorientat.
+Fisier: **`shared/graph.json`** (serverul il citeste direct de aici). Neorientat.
 
 ```json
 {"edges": [{"from": "entrance_se", "to": "hype_play", "meters": 171, "walk_minutes": 2.4}]}
@@ -274,6 +259,14 @@ Densitatile `d` sunt cele de la `minutes_ahead` (deci ruta "peste 30 min" folose
 - `overcrowded`: orice zona cu `level == "high"` la momentul cerut.
 - `will_be_crowded`: doar la `minutes_ahead = 0`, zona care acum nu e rosie dar predictia la +30 e rosie.
 
+### 6.6 Cozile pe stand (`queues`)
+
+```
+popularity(stand) = 0.5 + crc32(stand_id) % 101 / 100      # intre 0.5 si 1.5, fix pentru fiecare stand
+wait_minutes      = round(13.33 * min(density_zona, 1.2) * popularity)     # 13.33 = 8000 * 0.15 / 90
+```
+13.33 min e coada medie la food court plin (formula 6.3). `popularity` e **inventata**, ca standurile din aceeasi zona sa nu aiba toate aceeasi coada: nu exista date publice pe stand.
+
 ## 7. Erori
 
 Acelasi format pentru toate erorile (handler propriu in FastAPI, inlocuieste formatul default `detail`):
@@ -288,7 +281,7 @@ Acelasi format pentru toate erorile (handler propriu in FastAPI, inlocuieste for
 | 400 | `missing_parameter` | lipseste `from` sau `to` |
 | 404 | `unknown_zone` | `zone_id` / `from` / `to` care nu e in `zones.json` |
 | 404 | `no_route` | nu exista drum (nu ar trebui, graful e conex) |
-| 422 | `invalid_payload` | POST cu campuri lipsa sau tipuri gresite (`count` negativ etc.) |
+| 404 | `not_found` | URL care nu exista |
 | 500 | `internal_error` | orice altceva; serverul logheaza si nu cade |
 
 Frontend: la eroare pastreaza ultima stare buna si arata un mic indicator "offline" (cheie `status.offline`).
@@ -300,7 +293,6 @@ Frontend: la eroare pastreaza ultima stare buna si arata un mic indicator "offli
 | `GET /api/zones`, `GET /api/stands` | frontend | o data, la pornire |
 | `GET /api/state?minutes_ahead=N` | frontend | la fiecare **2 s**, cu N-ul de pe slider; imediat cand se misca slider-ul |
 | `GET /api/route` | frontend | cand se aleg from/to, cand se misca slider-ul, si la fiecare 10 s cat timp ruta e afisata |
-| `POST /api/detections` | detectie | ~la 5 s per camera |
 
 Serverul calculeaza predictiile o data la **10 s** (cache per `minutes_ahead`), nu la fiecare request.
 
@@ -320,17 +312,21 @@ Generate din `history.csv` pe **17 iul 2026, 23:00** (GALAXIA, intre Ozuna si DJ
 
 In `src/api.js`, un singur switch `USE_MOCK = true` alege intre mock si server. Restul aplicatiei nu stie diferenta. Mock-urile inlocuiesc vechiul `mockData.js`.
 
-## 10. Modul replay (plan B)
+## 10. Datele aplicatiei (replay)
 
-- Serverul porneste cu `CROWDWISE_MODE=replay|live|mixed` (default `mixed`) si `REPLAY_START=2026-07-17T21:00:00`, `REPLAY_SPEED=10` (1 s real = 10 s simulate).
-- In replay, citeste `history.csv` si da fiecarei zone `people_count` de la ceasul simulat. `time` din raspunsuri e ceasul simulat.
-- Detectiile live (`POST`) suprascriu replay-ul pentru zona lor (vezi 4.4).
+Singura sursa de date e `nibiru/data/history.csv` (date simulate), redat de server pe un ceas accelerat.
+
+- Configurare: `REPLAY_START=2026-07-17T21:00:00`, `REPLAY_SPEED=10` (1 s real = 10 s simulate).
+- Fiecare zona primeste `people_count` de la ceasul simulat. `time` din raspunsuri e ceasul simulat.
+- La ora inchiderii (04:00) ceasul o ia de la capat, de la `REPLAY_START`, ca demo-ul sa nu ramana fara date.
 
 ## 11. Istoric versiuni
 
 | versiune | data | ce |
 |---|---|---|
 | v1.0 | 2026-12-11 | Prima versiune: 17 zone reale NIBIRU, harta oficiala CRS.Simple, API `minutes_ahead`, Dijkstra, formule propuse. |
+| v1.1 | 2026-12-12 | Fara camere: aplicatia merge doar pe `history.csv`. Scoase `POST /api/detections`, modurile `live`/`mixed` (`CROWDWISE_MODE`), `source: "camera"` si eroarea `invalid_payload`. Adaugata eroarea `not_found`. Graful si datele se citesc direct din `shared/` si `nibiru/data/`, fara copii in `backend/data/`. Pentru frontend si predictie JSON-ul ramane la fel. |
+| v1.2 | 2026-12-12 | Camp nou `queues` in `GET /api/state`: coada estimata pe stand (formula 6.6). Restul campurilor raman la fel; mock-urile au si ele `queues`. |
 
 ## 12. Ce e acum depasit (fata de documentele vechi)
 

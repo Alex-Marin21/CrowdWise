@@ -180,5 +180,560 @@
       "message_key": "alert.overcrowded",
       "in_minutes": 0
     }
+  ],
+  "queues": [
+    {
+      "stand_id": "5_to_go",
+      "zone_id": "food_court",
+      "category": "coffee",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "5_to_go_2",
+      "zone_id": "food_court",
+      "category": "coffee",
+      "wait_minutes": 12,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "altos",
+      "zone_id": "food_court",
+      "category": "nightlife",
+      "wait_minutes": 11,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "american_ice_cream",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "american_ice_cream_2",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 10,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "august_rumenit",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "bar_06",
+      "zone_id": "sports_courts",
+      "category": "nightlife",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "bbq_mafia",
+      "zone_id": "beer_garden",
+      "category": "food",
+      "wait_minutes": 8,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "beer_garden",
+      "zone_id": "beer_garden",
+      "category": "nightlife",
+      "wait_minutes": 11,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "book_zone",
+      "zone_id": "food_court",
+      "category": "coffee",
+      "wait_minutes": 8,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "bulevard_doner",
+      "zone_id": "central_stage",
+      "category": "food",
+      "wait_minutes": 1,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "bumbu",
+      "zone_id": "sports_courts",
+      "category": "nightlife",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "burgerini",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "burgr_factory",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 4,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "cannoleria",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "cartofisserie",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 10,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "cartofisserie_2",
+      "zone_id": "beer_garden",
+      "category": "food",
+      "wait_minutes": 14,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "cocktail_bar_kiss_fm",
+      "zone_id": "nibiru_square",
+      "category": "nightlife",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "dabo",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "domeniile_mitroi",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 7,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "domeniile_ostrov",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "domino_s",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 3,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "dooz",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 8,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "eat_here_donuts",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 3,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "eat_here_donuts_2",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 8,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "famous_waffles",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 4,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "famous_waffles_2",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 10,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "galactic_popcorn",
+      "zone_id": "amusement_park",
+      "category": "food",
+      "wait_minutes": 2,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "gold_baklava",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 10,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "house_of_glo",
+      "zone_id": "nibiru_arena",
+      "category": "nightlife",
+      "wait_minutes": 15,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "ikaria",
+      "zone_id": "nibiru_square",
+      "category": "food",
+      "wait_minutes": 7,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "jagermeister",
+      "zone_id": "sports_courts",
+      "category": "nightlife",
+      "wait_minutes": 4,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "japanos",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 10,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "kaf",
+      "zone_id": "sports_courts",
+      "category": "coffee",
+      "wait_minutes": 4,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "kfc",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 9,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "kranz",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "krust",
+      "zone_id": "nibiru_square",
+      "category": "food",
+      "wait_minutes": 8,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "la_balci",
+      "zone_id": "comedy_club",
+      "category": "food",
+      "wait_minutes": 17,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "la_mici",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 9,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "lotto",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "macaroni",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 4,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "made_by_society",
+      "zone_id": "fashion_street",
+      "category": "nightlife",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "meat_inc",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 9,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "nikos_greek_taverna",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "panadrino",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "pick_up_coffee",
+      "zone_id": "fashion_street",
+      "category": "coffee",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "pizza_mafia",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "pizza_vibe",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 4,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "pokka",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 11,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "porc",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "pure_vibe",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 8,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "red_bull",
+      "zone_id": "planet_park",
+      "category": "nightlife",
+      "wait_minutes": 1,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "redbull",
+      "zone_id": "fashion_street",
+      "category": "nightlife",
+      "wait_minutes": 7,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "reina",
+      "zone_id": "central_stage",
+      "category": "food",
+      "wait_minutes": 1,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "republica_pljeskavica",
+      "zone_id": "beer_garden",
+      "category": "food",
+      "wait_minutes": 7,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "ruby",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 11,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "sea_you_noodles",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 12,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "shaormeria_baneasa",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 9,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "sombrero",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 10,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "splendid_chicken",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 11,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "sprite",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 7,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "taco_bell",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "tacobell",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "takis",
+      "zone_id": "sports_courts",
+      "category": "food",
+      "wait_minutes": 2,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "tanz_coffee",
+      "zone_id": "food_court",
+      "category": "coffee",
+      "wait_minutes": 9,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "texas_bbq",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "the_bus",
+      "zone_id": "planet_park",
+      "category": "nightlife",
+      "wait_minutes": 1,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "the_food_story",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "transalpina",
+      "zone_id": "nibiru_square",
+      "category": "food",
+      "wait_minutes": 8,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "treevi_bao_house",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "trenta_pizza",
+      "zone_id": "food_court",
+      "category": "food",
+      "wait_minutes": 10,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "tuborg",
+      "zone_id": "sports_courts",
+      "category": "nightlife",
+      "wait_minutes": 5,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "ursus_beer_station",
+      "zone_id": "fashion_street",
+      "category": "nightlife",
+      "wait_minutes": 12,
+      "queue_level": "high"
+    },
+    {
+      "stand_id": "ursus_cooler",
+      "zone_id": "sports_courts",
+      "category": "nightlife",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "ursus_remix",
+      "zone_id": "fashion_street",
+      "category": "nightlife",
+      "wait_minutes": 4,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "vafe_obraznice",
+      "zone_id": "fashion_street",
+      "category": "food",
+      "wait_minutes": 6,
+      "queue_level": "medium"
+    },
+    {
+      "stand_id": "vending_machines",
+      "zone_id": "entrance_se",
+      "category": "food",
+      "wait_minutes": 1,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "vending_machines_2",
+      "zone_id": "central_stage",
+      "category": "food",
+      "wait_minutes": 2,
+      "queue_level": "low"
+    },
+    {
+      "stand_id": "vitium_burgers",
+      "zone_id": "comedy_club",
+      "category": "food",
+      "wait_minutes": 13,
+      "queue_level": "high"
+    }
   ]
 }

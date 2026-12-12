@@ -47,7 +47,7 @@ Semnatura din contract: `predict(zone_id, history, minutes_ahead) -> int`. Idee 
 
 ## Pentru juriu (Alex)
 
-> "Nu exista date publice pe zona si pe minut pentru niciun festival din Romania, asa ca am simulat istoricul pornind de la date reale: harta oficiala NIBIRU, ~70.000 de vizitatori pe zi, programul 18-03 si lineup-ul real GALAXIA si NEBULA X. In productie, aceleasi coloane vin direct de la camerele noastre cu YOLO."
+> "Nu exista date publice pe zona si pe minut pentru niciun festival din Romania, asa ca am simulat istoricul pornind de la date reale: harta oficiala NIBIRU, ~70.000 de vizitatori pe zi, programul 18-03 si lineup-ul real GALAXIA si NEBULA X. In productie, aceleasi coloane ar veni direct de la camere cu YOLO."
 
 ## Surse
 

@@ -1,0 +1,139 @@
+"""Zone state, predictions and alerts. Formulas: shared/contract.md section 6."""
+import json
+import logging
+import time
+from datetime import datetime, timedelta
+from zlib import crc32
+
+from . import replay
+
+log = logging.getLogger("uvicorn.error")
+
+try:
+    from prediction.predict import predict
+except Exception as e:  # a broken prediction module must not stop the server
+    log.warning("prediction.predict not available, using flat predictions: %s", e)
+    predict = None
+
+ZONES = json.loads((replay.ROOT / "shared" / "zones.json").read_text(encoding="utf-8"))["zones"]
+ZONE_IDS = {z["id"] for z in ZONES}
+STANDS = json.loads((replay.ROOT / "shared" / "stands.json").read_text(encoding="utf-8"))["stands"]
+QUEUE_STANDS = [s for s in STANDS if s["category"] in ("food", "coffee", "nightlife") and s["zone_id"]]
+
+MINUTES_AHEAD = (0, 15, 30, 60)
+PREVIOUS = {15: 0, 30: 15, 60: 30}  # what the trend compares each prediction with
+PREDICTION_TTL = 10  # seconds
+QUEUE = {"entrance": (1.0, 100), "food": (0.15, 90)}  # type -> (queue_share, served_per_min)
+FULL_ZONE_WAIT = 8000 * 0.15 / 90  # minutes at an average stand when its zone is full (same as food_court)
+
+
+def level(density: float) -> str:
+    return "high" if density >= 0.8 else "medium" if density >= 0.5 else "low"
+
+
+def trend(density: float, previous: float) -> str:
+    delta = density - previous
+    return "up" if delta >= 0.05 else "down" if delta <= -0.05 else "stable"
+
+
+def wait_minutes(zone_type: str, count: int) -> int | None:
+    if zone_type not in QUEUE:
+        return None
+    share, served_per_min = QUEUE[zone_type]
+    return round(count * share / served_per_min)
+
+
+def popularity(stand_id: str) -> float:
+    """0.5 to 1.5, fixed per stand. Invented: there is no public data about individual stands."""
+    return 0.5 + crc32(stand_id.encode()) % 101 / 100
+
+
+def stand_queues(density_by_zone: dict[str, float]) -> list[dict]:
+    """Estimated queue at each food, coffee and nightlife stand, from how full its zone is."""
+    queues = []
+    for s in QUEUE_STANDS:
+        minutes = round(FULL_ZONE_WAIT * min(density_by_zone[s["zone_id"]], 1.2) * popularity(s["id"]))
+        queues.append({"stand_id": s["id"], "zone_id": s["zone_id"], "category": s["category"],
+                       "wait_minutes": minutes,
+                       "queue_level": "high" if minutes >= 10 else "medium" if minutes >= 5 else "low"})
+    return queues
+
+
+def predict_zone(zone_id: str, history: list[dict], minutes_ahead: int) -> int:
+    """Vlad's predict(), or the last known value if it is missing or fails."""
+    if predict is not None:
+        try:
+            return max(0, int(predict(zone_id, history, minutes_ahead)))
+        except Exception:
+            log.exception("predict() failed for %s +%d min", zone_id, minutes_ahead)
+    return history[-1]["count"]
+
+
+def predict_all(now: datetime) -> dict[int, dict[str, int]]:
+    steps = [replay.floor_step(now) - i * replay.STEP for i in range(12, -1, -1)]  # last 60 min
+    past = [(t, counts) for t in steps if (counts := replay.counts_at(t))]
+    result = {m: {} for m in MINUTES_AHEAD if m > 0}
+    for zone in ZONES:
+        zid = zone["id"]
+        history = [{"timestamp": t.isoformat(), "count": counts[zid]} for t, counts in past]
+        for m in result:
+            result[m][zid] = predict_zone(zid, history, m)
+    return result
+
+
+_cache: tuple[float, dict[int, dict[str, int]]] | None = None
+
+
+def predictions(now: datetime) -> dict[int, dict[str, int]]:
+    global _cache
+    cached = _cache
+    if cached is None or time.monotonic() - cached[0] >= PREDICTION_TTL:
+        cached = _cache = (time.monotonic(), predict_all(now))
+    return cached[1]
+
+
+def get_state(minutes_ahead: int) -> dict:
+    now = replay.clock.now()
+    current = replay.counts_at(now)
+    predicted = predictions(now)
+    by_minutes = {0: current, **predicted}
+
+    counts = by_minutes[minutes_ahead]
+    if minutes_ahead == 0:
+        # no data before opening time: compare with now, so the trend is "stable"
+        previous = replay.counts_at(now - timedelta(minutes=15)) or current
+    else:
+        previous = by_minutes[PREVIOUS[minutes_ahead]]
+
+    zones, overcrowded, will_be_crowded = [], [], []
+    for zone in ZONES:
+        zid, capacity = zone["id"], zone["capacity"]
+        density = counts[zid] / capacity
+        zones.append({
+            "id": zid,
+            "count": counts[zid],
+            "density": round(density, 2),
+            "level": level(density),
+            "trend": trend(density, previous[zid] / capacity),
+            "wait_minutes": wait_minutes(zone["type"], counts[zid]),
+            "source": "prediction" if minutes_ahead > 0 else "replay",
+        })
+        if level(density) == "high":
+            overcrowded.append(alert(zid, "overcrowded", 0))
+        elif minutes_ahead == 0 and level(predicted[30][zid] / capacity) == "high":
+            will_be_crowded.append(alert(zid, "will_be_crowded", 30))
+
+    return {
+        "time": (now + timedelta(minutes=minutes_ahead)).isoformat(),
+        "minutes_ahead": minutes_ahead,
+        "is_prediction": minutes_ahead > 0,
+        "mode": "replay",
+        "zones": zones,
+        "alerts": overcrowded + will_be_crowded,
+        "queues": stand_queues({z["id"]: counts[z["id"]] / z["capacity"] for z in ZONES}),
+    }
+
+
+def alert(zone_id: str, kind: str, in_minutes: int) -> dict:
+    return {"zone_id": zone_id, "level": "high", "type": kind,
+            "message_key": f"alert.{kind}", "in_minutes": in_minutes}
