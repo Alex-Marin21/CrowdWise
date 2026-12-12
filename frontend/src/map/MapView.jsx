@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { LocateFixed } from 'lucide-react'
 import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
 import BaseMap, { CANVAS } from './BaseMap.jsx'
+import NavCamera from './NavCamera.jsx'
 import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
 import './map.css'
 
@@ -38,20 +40,16 @@ function pinIcon(html) {
   return L.divIcon({ className: 'pin', html, iconSize: [0, 0] })
 }
 
-// Route on screen → fit the route. Otherwise → center on "You".
-function FitTo({ points, home }) {
+// Not navigating → center on "You". While navigating, NavCamera moves the map.
+function CenterOnYou({ home, navigating }) {
   const map = useMap()
-  const key = points ? JSON.stringify(points) : 'home'
   useEffect(() => {
-    if (points?.length > 1) {
-      map.flyToBounds(L.latLngBounds(points.map(toLatLng)), { paddingTopLeft: [30, 150], paddingBottomRight: [90, 260], maxZoom: 0.75, duration: 0.6 })
-    } else {
-      // shift the center down so "You" sits above the bottom sheet
-      const [x, y] = home ? [home.x, home.y] : FESTIVAL_CENTER
-      map.flyTo(toLatLng([x, y + 110]), Math.max(map.getZoom(), START_ZOOM), { duration: 0.6 })
-    }
+    if (navigating) return
+    // shift the center down so "You" sits above the bottom sheet
+    const [x, y] = home ? [home.x, home.y] : FESTIVAL_CENTER
+    map.flyTo(toLatLng([x, y + 110]), START_ZOOM, { duration: 0.6 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [navigating])
   return null
 }
 
@@ -109,7 +107,7 @@ function ZoneGroups({ groups, zoneName }) {
 }
 
 // Default texts until Maria's i18n is plugged in through the `t` prop.
-const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination' }
+const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center' }
 const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 
 /**
@@ -122,7 +120,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
  *  onZoneClick(id), onStandClick(id)
  *  t(key)               – optional translate function from the UI
- *                         (zones.<id>, status.you, nav.avoided_label, map.destination)
+ *                         (zones.<id>, status.you, nav.avoided_label, nav.recenter, map.destination)
  */
 export default function MapView({
   zones,
@@ -137,12 +135,19 @@ export default function MapView({
   t,
 }) {
   const [zoom, setZoom] = useState(START_ZOOM)
+  const [following, setFollowing] = useState(true) // navigation camera behind "You"
+  // draws the route far outside the screen too: the tilted camera sees more than the flat map
+  const [renderer] = useState(() => L.svg({ padding: 3 }))
+  const meMarker = useRef(null)
+  const puck = useRef(null)
+  const dragStart = useRef(null)
   const zoneName = (z) => (t ? t(`zones.${z.id}`) : shortName(z))
   const text = (key) => (t ? t(key) : DEFAULT_TEXT[key])
   const zoneById = useMemo(() => Object.fromEntries(zones.map((z) => [z.id, z])), [zones])
   const standById = useMemo(() => Object.fromEntries(stands.map((s) => [s.id, s])), [stands])
   const zoneStates = state?.zones ?? []
   const me = zoneById[meZone]
+  const mePosition = useMemo(() => (me ? toLatLng([me.x, me.y]) : null), [me])
 
   // stands of the active chip that have a queue estimate
   const selected = standById[selectedStandId]
@@ -179,128 +184,171 @@ export default function MapView({
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
   const line = route?.path ? walkLine(route.path, zoneById) : null
   const points = line?.length && isDestination ? endAtStand(line, selected, zoneById) : line
-  const routeLine = points?.length > 1 ? points.map(toLatLng) : null
+  const navKey = points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
+  // The server always routes from the start zone, so keep the first line while you walk:
+  // a new one (reloaded every 10 s) could pull "You" to another alley.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const navLine = useMemo(() => (navKey ? points : null), [navKey])
+  const routeLine = navLine?.map(toLatLng)
+  useEffect(() => setFollowing(true), [navKey])
 
   const start = me ? [me.x, me.y + 110] : FESTIVAL_CENTER
 
   return (
-    <MapContainer
-      crs={L.CRS.Simple}
-      center={toLatLng(start)}
-      zoom={START_ZOOM}
-      maxBounds={MAX_BOUNDS}
-      maxBoundsViscosity={0.8}
-      minZoom={-1.5}
-      maxZoom={2}
-      zoomSnap={0}
-      scrollWheelZoom={false}
-      zoomControl={false}
-      attributionControl={false}
-      className="absolute inset-0"
-    >
-      {/* background: our drawn map, or the official image (washed out, see .base-map in map.css) */}
-      {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
+    <div className="map-view absolute inset-0 overflow-hidden">
+      <MapContainer
+        crs={L.CRS.Simple}
+        center={toLatLng(start)}
+        zoom={START_ZOOM}
+        maxBounds={MAX_BOUNDS}
+        maxBoundsViscosity={0.8}
+        minZoom={-1.5}
+        maxZoom={2}
+        zoomSnap={0}
+        renderer={renderer}
+        scrollWheelZoom={false}
+        zoomControl={false}
+        attributionControl={false}
+        className="absolute inset-0"
+      >
+        {/* background: our drawn map, or the official image (washed out, see .base-map in map.css) */}
+        {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
 
-      {/* crowd heat: one soft blob per zone, colored by the server's level */}
-      <SVGOverlay bounds={bounds} interactive attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
-        <defs>
-          {Object.entries(GRADIENTS).map(([lvl, [color, alpha]]) => (
-            <radialGradient key={lvl} id={`heat-${lvl}`}>
-              <stop offset="0%" stopColor={color} stopOpacity={alpha} />
-              <stop offset="60%" stopColor={color} stopOpacity={alpha * 0.55} />
-              <stop offset="100%" stopColor={color} stopOpacity={0} />
-            </radialGradient>
-          ))}
-        </defs>
-        {zoneStates.map((zs) => {
-          const z = zoneById[zs.id]
-          if (!z || z.type === 'outside') return null
-          return (
-            <circle
-              key={zs.id}
-              cx={z.x}
-              cy={z.y}
-              r={heatRadius(z, zs.density)}
-              fill={`url(#heat-${zs.level})`}
-              style={{ cursor: 'pointer', transition: 'r .6s' }}
-              onClick={() => onZoneClick?.(zs.id)}
-            />
-          )
-        })}
-      </SVGOverlay>
+        {/* crowd heat: one soft blob per zone, colored by the server's level */}
+        <SVGOverlay bounds={bounds} interactive attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
+          <defs>
+            {Object.entries(GRADIENTS).map(([lvl, [color, alpha]]) => (
+              <radialGradient key={lvl} id={`heat-${lvl}`}>
+                <stop offset="0%" stopColor={color} stopOpacity={alpha} />
+                <stop offset="60%" stopColor={color} stopOpacity={alpha * 0.55} />
+                <stop offset="100%" stopColor={color} stopOpacity={0} />
+              </radialGradient>
+            ))}
+          </defs>
+          {zoneStates.map((zs) => {
+            const z = zoneById[zs.id]
+            if (!z || z.type === 'outside') return null
+            return (
+              <circle
+                key={zs.id}
+                cx={z.x}
+                cy={z.y}
+                r={heatRadius(z, zs.density)}
+                fill={`url(#heat-${zs.level})`}
+                style={{ cursor: 'pointer', transition: 'r .6s' }}
+                onClick={() => onZoneClick?.(zs.id)}
+              />
+            )
+          })}
+        </SVGOverlay>
 
-      {/* zone names (stages get a pill when the "Stages" chip is on) */}
-      {zones
-        .filter((z) => z.type !== 'outside')
-        .map((z) => {
-          const avoided = route?.avoided?.includes(z.id)
-          const isStage = category === 'stages' && z.type === 'stage'
-          const cls = avoided ? 'avoided' : isStage ? 'stage' : grouped ? 'hidden' : ''
-          const label = avoided ? `⚠ ${text('nav.avoided_label')}` : zoneName(z)
-          return (
-            <Marker
-              key={`lbl-${z.id}-${cls}`}
-              position={toLatLng([z.x, avoided ? z.y : z.y + (z.id === meZone ? 52 : 34)])}
-              zIndexOffset={avoided ? 1500 : -100}
-              icon={pinIcon(`<div class="zone-label ${cls}">${label}</div>`)}
-              eventHandlers={{ click: () => onZoneClick?.(z.id) }}
-            />
-          )
-        })}
+        {/* zone names (stages get a pill when the "Stages" chip is on) */}
+        {zones
+          .filter((z) => z.type !== 'outside')
+          .map((z) => {
+            const avoided = route?.avoided?.includes(z.id)
+            const isStage = category === 'stages' && z.type === 'stage'
+            const cls = avoided ? 'avoided' : isStage ? 'stage' : grouped ? 'hidden' : ''
+            const label = avoided ? `⚠ ${text('nav.avoided_label')}` : zoneName(z)
+            return (
+              <Marker
+                key={`lbl-${z.id}-${cls}`}
+                position={toLatLng([z.x, avoided ? z.y : z.y + (z.id === meZone ? 52 : 34)])}
+                zIndexOffset={avoided ? 1500 : -100}
+                icon={pinIcon(`<div class="zone-label ${cls}">${label}</div>`)}
+                eventHandlers={{ click: () => onZoneClick?.(z.id) }}
+              />
+            )
+          })}
 
-      {routeLine && (
+        {routeLine && (
+          <>
+            <Polyline positions={routeLine} pathOptions={{ color: '#fff', weight: 12, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeLine} pathOptions={{ color: ROUTE_COLOR, weight: 7, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeLine} pathOptions={{ color: '#fff', weight: 3, dashArray: '0.1 12', lineCap: 'round' }} />
+          </>
+        )}
+
+        {grouped ? (
+          <ZoneGroups groups={groups} zoneName={zoneName} />
+        ) : (
+          pins.map((p) => {
+            const isSel = p.stand_id === selectedStandId
+            const dest = isSel && isDestination
+            const cls = dest ? 'destination' : isSel ? 'selected' : named.has(p.stand_id) ? '' : 'compact'
+            const name = dest ? `${p.stand.name} · ${text('map.destination')}` : p.stand.name
+            return (
+              <Marker
+                key={`${p.stand_id}-${p.wait_minutes}-${cls}`}
+                position={toLatLng(SIDE_PATHS[p.stand_id]?.at(-1) ?? [p.stand.x, p.stand.y])}
+                zIndexOffset={isSel ? 1000 : named.has(p.stand_id) ? 500 : 0}
+                icon={pinIcon(
+                  `<div class="stand-pin ${cls}">` +
+                    `<span class="badge lvl-${p.queue_level}">${dest ? '✓' : p.wait_minutes}</span>` +
+                    `<span class="name">${name}</span></div>`,
+                )}
+                eventHandlers={{ click: () => onStandClick?.(p.stand_id) }}
+              />
+            )
+          })
+        )}
+
+        {/* Lidl is a landmark: tap the building to open it */}
+        {standById.lidl && (
+          <Marker
+            position={toLatLng([1707, 429])}
+            icon={pinIcon('<div class="landmark" role="button" aria-label="Lidl"></div>')}
+            eventHandlers={{ click: () => onStandClick?.('lidl') }}
+          />
+        )}
+
+        {/* "You" = planet Nibiru */}
+        {me && (
+          <Marker
+            ref={meMarker}
+            position={mePosition}
+            zIndexOffset={2000}
+            icon={pinIcon(`<div class="me-pin on-map"><div class="planet"></div><div class="lbl">${text('status.you')}</div></div>`)}
+          />
+        )}
+
+        {navLine && <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} />}
+        <CenterOnYou home={me} navigating={!!navLine} />
+        <ZoomWatcher onZoom={setZoom} />
+        <WheelPan />
+      </MapContainer>
+
+      {navLine && following && (
         <>
-          <Polyline positions={routeLine} pathOptions={{ color: '#fff', weight: 12, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} />
-          <Polyline positions={routeLine} pathOptions={{ color: ROUTE_COLOR, weight: 7, lineCap: 'round', lineJoin: 'round' }} />
-          <Polyline positions={routeLine} pathOptions={{ color: '#fff', weight: 3, dashArray: '0.1 12', lineCap: 'round' }} />
+          {/* dragging or scrolling lets go of the camera, like Google Maps */}
+          <div
+            className="absolute inset-0 z-[900] touch-none"
+            onPointerDown={(e) => (dragStart.current = [e.clientX, e.clientY])}
+            onPointerMove={(e) => {
+              if (!e.buttons || !dragStart.current) return
+              const [x, y] = dragStart.current
+              if (Math.hypot(e.clientX - x, e.clientY - y) > 8) setFollowing(false)
+            }}
+            onWheel={() => setFollowing(false)}
+          />
+          <div ref={puck} className="nav-puck">
+            <div className="beam" />
+            <div className="me-pin">
+              <div className="planet" />
+              <div className="lbl">{text('status.you')}</div>
+            </div>
+          </div>
         </>
       )}
-
-      {grouped ? (
-        <ZoneGroups groups={groups} zoneName={zoneName} />
-      ) : (
-        pins.map((p) => {
-          const isSel = p.stand_id === selectedStandId
-          const dest = isSel && isDestination
-          const cls = dest ? 'destination' : isSel ? 'selected' : named.has(p.stand_id) ? '' : 'compact'
-          const name = dest ? `${p.stand.name} · ${text('map.destination')}` : p.stand.name
-          return (
-            <Marker
-              key={`${p.stand_id}-${p.wait_minutes}-${cls}`}
-              position={toLatLng(SIDE_PATHS[p.stand_id]?.at(-1) ?? [p.stand.x, p.stand.y])}
-              zIndexOffset={isSel ? 1000 : named.has(p.stand_id) ? 500 : 0}
-              icon={pinIcon(
-                `<div class="stand-pin ${cls}">` +
-                  `<span class="badge lvl-${p.queue_level}">${dest ? '✓' : p.wait_minutes}</span>` +
-                  `<span class="name">${name}</span></div>`,
-              )}
-              eventHandlers={{ click: () => onStandClick?.(p.stand_id) }}
-            />
-          )
-        })
+      {navLine && !following && (
+        <button
+          onClick={() => setFollowing(true)}
+          className="absolute top-[45%] right-3 z-[900] flex items-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-bold text-brand-purple shadow-lg transition active:scale-95"
+        >
+          <LocateFixed size={18} />
+          {text('nav.recenter')}
+        </button>
       )}
-
-      {/* Lidl is a landmark: tap the building to open it */}
-      {standById.lidl && (
-        <Marker
-          position={toLatLng([1707, 429])}
-          icon={pinIcon('<div class="landmark" role="button" aria-label="Lidl"></div>')}
-          eventHandlers={{ click: () => onStandClick?.('lidl') }}
-        />
-      )}
-
-      {/* "You" = planet Nibiru */}
-      {me && (
-        <Marker
-          position={toLatLng([me.x, me.y])}
-          zIndexOffset={2000}
-          icon={pinIcon(`<div class="me-pin"><div class="planet"></div><div class="lbl">${text('status.you')}</div></div>`)}
-        />
-      )}
-
-      <FitTo points={points} home={me} />
-      <ZoomWatcher onZoom={setZoom} />
-      <WheelPan />
-    </MapContainer>
+    </div>
   )
 }
