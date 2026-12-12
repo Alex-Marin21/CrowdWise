@@ -1,0 +1,34 @@
+{
+  "test_days": {
+    "15": {
+      "mae_persistence": 175,
+      "mae_profile": 168,
+      "mae_model": 102,
+      "improvement_pct": 41.4,
+      "high_precision": 0.927,
+      "high_recall": 0.922,
+      "early_warnings_caught": 23,
+      "early_warnings_total": 36
+    },
+    "30": {
+      "mae_persistence": 288,
+      "mae_profile": 225,
+      "mae_model": 133,
+      "improvement_pct": 53.7,
+      "high_precision": 0.94,
+      "high_recall": 0.927,
+      "early_warnings_caught": 55,
+      "early_warnings_total": 66
+    },
+    "60": {
+      "mae_persistence": 475,
+      "mae_profile": 284,
+      "mae_model": 159,
+      "improvement_pct": 66.5,
+      "high_precision": 0.928,
+      "high_recall": 0.885,
+      "early_warnings_caught": 91,
+      "early_warnings_total": 103
+    }
+  }
+}
