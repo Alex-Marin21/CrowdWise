@@ -1,5 +1,8 @@
 /* Map look from Figma "v2 · simplu, pe telefon". Colors: contract section 3 + NIBIRU pink/purple. */
 .leaflet-container { background: #e4f2d2; font-family: inherit; }
+/* no focus frame around the map (or the heat layer) when you click it */
+.leaflet-container:focus, .leaflet-container:focus-visible,
+.leaflet-container :focus, .leaflet-container :focus-visible { outline: none; }
 
 /* pale base map: official image, desaturated and lightened */
 .base-map { filter: saturate(0.35) brightness(1.12) contrast(0.85) sepia(0.12); opacity: 0.9; }
@@ -33,12 +36,37 @@
 .zone-label.avoided { background: #ef4444; color: #fff; padding: 3px 9px; border-radius: 999px; font-weight: 700;
   box-shadow: 0 2px 6px rgba(239, 68, 68, .35); text-shadow: none; }
 
-/* "You": purple dot with white ring and halo */
-.me-pin { transform: translate(-50%, -11px); display: flex; flex-direction: column; align-items: center; }
-.me-pin .dot { width: 16px; height: 16px; border-radius: 999px; background: #7b2cf5; border: 3px solid #fff;
-  box-shadow: 0 0 0 10px rgba(123, 44, 245, .18), 0 2px 6px rgba(0, 0, 0, .3); }
-.me-pin .lbl { margin-top: 5px; font: 800 10px system-ui; color: #fff; background: #7b2cf5; border-radius: 999px; padding: 1px 7px; }
+/* "You" = planet Nibiru: pink sphere with soft swirls + glow */
+.me-pin { transform: translate(-50%, -19px); display: flex; flex-direction: column; align-items: center; }
+.me-pin .planet {
+  position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 34% 28%, #ffe6f2 0%, #ff9ccb 22%, #f2489a 58%, #b81466 100%);
+  box-shadow: 0 0 0 4px #fff, 0 0 18px 6px rgba(242, 72, 154, .45), 0 3px 8px rgba(0, 0, 0, .3);
+  animation: nibiru-glow 2.4s ease-in-out infinite;
+}
+.me-pin .planet::before { /* swirly bands */
+  content: ''; position: absolute; inset: -20%;
+  background:
+    radial-gradient(ellipse 60% 18% at 40% 38%, rgba(255, 255, 255, .45), transparent 70%),
+    radial-gradient(ellipse 55% 14% at 62% 60%, rgba(255, 220, 238, .5), transparent 70%),
+    radial-gradient(ellipse 45% 12% at 35% 74%, rgba(190, 20, 100, .35), transparent 70%);
+  transform: rotate(-18deg);
+  animation: nibiru-spin 14s linear infinite;
+}
+.me-pin .planet::after { /* shadow side */
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 75% 80%, rgba(90, 0, 50, .35), transparent 55%);
+}
+.me-pin .lbl { margin-top: 7px; font: 800 10px system-ui; color: #fff; background: #d6158c; border-radius: 999px; padding: 1px 8px;
+  box-shadow: 0 2px 6px rgba(214, 21, 140, .4); }
+@keyframes nibiru-glow { 50% { box-shadow: 0 0 0 4px #fff, 0 0 26px 10px rgba(242, 72, 154, .6), 0 3px 8px rgba(0, 0, 0, .3); } }
+@keyframes nibiru-spin { to { transform: rotate(342deg); } }
+
+/* zone group pin (zoomed out): bigger, with zone name and number of places */
+.stand-pin.group .badge { width: 30px; height: 30px; font-size: 13px; line-height: 26px; }
+.stand-pin.group .name { font-size: 12px; padding: 4px 10px; }
+.zone-label.hidden { display: none; }
 
 /* zoomed out: hide names so the map stays readable */
-.zoomed-out .stand-pin:not(.selected):not(.destination) .name,
+.zoomed-out .stand-pin:not(.selected):not(.destination):not(.group) .name,
 .zoomed-out .zone-label:not(.stage):not(.avoided) { display: none; }

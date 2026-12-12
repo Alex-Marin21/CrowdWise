@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
-import BaseMap from './BaseMap.jsx'
+import BaseMap, { CANVAS } from './BaseMap.jsx'
 import './map.css'
 
 // Official map image is 1920 x 1008 px (contract section 4)
@@ -9,7 +9,7 @@ const W = 1920
 const H = 1008
 const bounds = [[0, 0], [H, W]]
 const toLatLng = ([x, y]) => [H - y, x]
-const CORE = [toLatLng([700, 930]), toLatLng([1760, 170])] // the festival itself, no parking/camping
+const FESTIVAL_CENTER = [1280, 560]
 
 // Figma v2: only crowded zones get a soft blob; quiet zones stay clean.
 const GRADIENTS = {
@@ -18,44 +18,94 @@ const GRADIENTS = {
   high: ['#ef4444', 0.5],
 }
 const ROUTE_COLOR = '#d6158c' // NIBIRU pink
-const USE_OFFICIAL_MAP = false
+const USE_OFFICIAL_MAP = false // true = official NIBIRU image, false = our drawn map (BaseMap.jsx)
 const NAMED_PINS = 6 // stand names shown only for the fastest ones (+ selected), like the design
+const START_ZOOM = 0 // zoom when the app opens
+const GROUP_BELOW = -0.25 // zoomed out more than this → one pin per zone instead of every stand
+
+// you can drag the map over the whole drawn Costinesti
+const MAX_BOUNDS = [
+  [H - CANVAS.y1, CANVAS.x0],
+  [H - CANVAS.y0, CANVAS.x1],
+]
 
 function heatRadius(zone, density) {
   return (30 + Math.sqrt(zone.capacity) * 0.9) * (0.6 + Math.min(density, 1.3) * 0.5)
 }
 
-// Route on screen → fit the route. Otherwise → zoom in around "You".
+function pinIcon(html) {
+  return L.divIcon({ className: 'pin', html, iconSize: [0, 0] })
+}
+
+// Route on screen → fit the route. Otherwise → center on "You".
 function FitTo({ points, home }) {
   const map = useMap()
   const key = points ? JSON.stringify(points) : 'home'
   useEffect(() => {
     if (points?.length > 1) {
-      map.flyToBounds(L.latLngBounds(points.map(toLatLng)), { paddingTopLeft: [30, 150], paddingBottomRight: [90, 230], maxZoom: 0, duration: 0.6 })
-    } else if (home) {
+      map.flyToBounds(L.latLngBounds(points.map(toLatLng)), { paddingTopLeft: [30, 150], paddingBottomRight: [90, 260], maxZoom: 0.75, duration: 0.6 })
+    } else {
       // shift the center down so "You" sits above the bottom sheet
-      map.flyTo(toLatLng([home.x, home.y + 120]), 0, { duration: 0.6 })
+      const [x, y] = home ? [home.x, home.y] : FESTIVAL_CENTER
+      map.flyTo(toLatLng([x, y + 110]), Math.max(map.getZoom(), START_ZOOM), { duration: 0.6 })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return null
 }
 
-// Hide stand names / zone names when zoomed out, so the map stays readable.
-function ZoomClass() {
+// Tells MapView the current zoom; also hides small names when zoomed out.
+function ZoomWatcher({ onZoom }) {
   const map = useMap()
   useEffect(() => {
-    const update = () => map.getContainer().classList.toggle('zoomed-out', map.getZoom() < 0)
+    const update = () => {
+      map.getContainer().classList.toggle('zoomed-out', map.getZoom() < 0)
+      onZoom(map.getZoom())
+    }
     update()
     map.on('zoomend', update)
     return () => map.off('zoomend', update)
+  }, [map, onZoom])
+  return null
+}
+
+// Mouse wheel / touchpad scroll MOVES the map (like Google Maps).
+// Ctrl + wheel or touchpad pinch = zoom.
+function WheelPan() {
+  const map = useMap()
+  useEffect(() => {
+    const el = map.getContainer()
+    const onWheel = (e) => {
+      e.preventDefault()
+      if (e.ctrlKey) {
+        const point = map.mouseEventToContainerPoint(e)
+        map.setZoomAround(point, map.getZoom() - e.deltaY * 0.01, { animate: false })
+      } else {
+        map.panBy([e.deltaX, e.deltaY], { animate: false })
+      }
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
   }, [map])
   return null
 }
 
-// Default texts until Maria's i18n is plugged in through the `t` prop.
-const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination' }
-const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
+// One pin per zone (when zoomed out): shortest queue in that zone. Tap = zoom in there.
+function ZoneGroups({ groups, zoneName }) {
+  const map = useMap()
+  return groups.map((g) => (
+    <Marker
+      key={`grp-${g.zone.id}-${g.min}-${g.count}`}
+      position={toLatLng([g.zone.x, g.zone.y - 40])}
+      zIndexOffset={600}
+      icon={pinIcon(
+        `<div class="stand-pin group"><span class="badge lvl-${g.level}">${g.min}</span>` +
+          `<span class="name">${zoneName(g.zone)} · ${g.count}</span></div>`,
+      )}
+      eventHandlers={{ click: () => map.flyTo(toLatLng([g.zone.x, g.zone.y + 60]), 0.75, { duration: 0.5 }) }}
+    />
+  ))
+}
 
 // The server route ends at the zone center. If the stand comes before that center,
 // stop the line at the stand (no back-and-forth); otherwise walk on to the stand.
@@ -65,12 +115,12 @@ function endAtStand(points, stand) {
   const prev = points[points.length - 2]
   const center = points[points.length - 1]
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
-  return dist(prev, target) < dist(prev, center)
-    ? [...points.slice(0, -1), target] // stand is on the way → end there
-    : [...points, target] // stand is past the center → keep going
+  return dist(prev, target) < dist(prev, center) ? [...points.slice(0, -1), target] : [...points, target]
 }
 
-const pinIcon = (html) => L.divIcon({ className: 'pin', html, iconSize: [0, 0] })
+// Default texts until Maria's i18n is plugged in through the `t` prop.
+const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination' }
+const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 
 /**
  * Props (all data comes from src/api.js):
@@ -96,6 +146,7 @@ export default function MapView({
   onStandClick,
   t,
 }) {
+  const [zoom, setZoom] = useState(START_ZOOM)
   const zoneName = (z) => (t ? t(`zones.${z.id}`) : shortName(z))
   const text = (key) => (t ? t(key) : DEFAULT_TEXT[key])
   const zoneById = useMemo(() => Object.fromEntries(zones.map((z) => [z.id, z])), [zones])
@@ -115,25 +166,44 @@ export default function MapView({
     [...pins].sort((a, b) => a.wait_minutes - b.wait_minutes).slice(0, NAMED_PINS).map((p) => p.stand_id),
   )
 
-  // route to a stand: the server route ends at the zone center, so walk the last bit to the stand
+  // zoomed out (and nothing selected): group the stands per zone
+  const grouped = zoom < GROUP_BELOW && !selected
+  const groups = Object.values(
+    pins.reduce((acc, p) => {
+      const g = (acc[p.zone_id] ??= { zone: zoneById[p.zone_id], min: Infinity, count: 0, level: 'low' })
+      g.count += 1
+      if (p.wait_minutes < g.min) {
+        g.min = p.wait_minutes
+        g.level = p.queue_level
+      }
+      return acc
+    }, {}),
+  ).filter((g) => g.zone)
+
+  // route to a stand: end the line at the stand itself
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
   const points = route?.points ? (isDestination ? endAtStand(route.points, selected) : route.points) : null
   const routeLine = points?.length > 1 ? points.map(toLatLng) : null
 
+  const start = me ? [me.x, me.y + 110] : FESTIVAL_CENTER
+
   return (
     <MapContainer
       crs={L.CRS.Simple}
-      bounds={CORE}
-      maxBounds={[[-300, -300], [H + 300, W + 300]]}
-      minZoom={-2}
-      maxZoom={1.5}
-      zoomSnap={0.25}
+      center={toLatLng(start)}
+      zoom={START_ZOOM}
+      maxBounds={MAX_BOUNDS}
+      maxBoundsViscosity={0.8}
+      minZoom={-1.5}
+      maxZoom={2}
+      zoomSnap={0}
+      scrollWheelZoom={false}
       zoomControl={false}
       attributionControl={false}
       className="absolute inset-0"
     >
-      {/* official map, washed out to the pale Figma look (see .base-map in map.css) */}
-      {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />} 
+      {/* background: our drawn map, or the official image (washed out, see .base-map in map.css) */}
+      {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
 
       {/* crowd heat: one soft blob per zone, colored by the server's level */}
       <SVGOverlay bounds={bounds} interactive attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
@@ -169,7 +239,7 @@ export default function MapView({
         .map((z) => {
           const avoided = route?.avoided?.includes(z.id)
           const isStage = category === 'stages' && z.type === 'stage'
-          const cls = avoided ? 'avoided' : isStage ? 'stage' : ''
+          const cls = avoided ? 'avoided' : isStage ? 'stage' : grouped ? 'hidden' : ''
           const label = avoided ? `⚠ ${text('nav.avoided_label')}` : zoneName(z)
           return (
             <Marker
@@ -190,36 +260,42 @@ export default function MapView({
         </>
       )}
 
-      {pins.map((p) => {
-        const isSel = p.stand_id === selectedStandId
-        const dest = isSel && isDestination
-        const cls = dest ? 'destination' : isSel ? 'selected' : named.has(p.stand_id) ? '' : 'compact'
-        const name = dest ? `${p.stand.name} · ${text('map.destination')}` : p.stand.name
-        return (
-          <Marker
-            key={`${p.stand_id}-${p.wait_minutes}-${cls}`}
-            position={toLatLng([p.stand.x, p.stand.y])}
-            zIndexOffset={isSel ? 1000 : named.has(p.stand_id) ? 500 : 0}
-            icon={pinIcon(
-              `<div class="stand-pin ${cls}">` +
-                `<span class="badge lvl-${p.queue_level}">${dest ? '✓' : p.wait_minutes}</span>` +
-                `<span class="name">${name}</span></div>`,
-            )}
-            eventHandlers={{ click: () => onStandClick?.(p.stand_id) }}
-          />
-        )
-      })}
+      {grouped ? (
+        <ZoneGroups groups={groups} zoneName={zoneName} />
+      ) : (
+        pins.map((p) => {
+          const isSel = p.stand_id === selectedStandId
+          const dest = isSel && isDestination
+          const cls = dest ? 'destination' : isSel ? 'selected' : named.has(p.stand_id) ? '' : 'compact'
+          const name = dest ? `${p.stand.name} · ${text('map.destination')}` : p.stand.name
+          return (
+            <Marker
+              key={`${p.stand_id}-${p.wait_minutes}-${cls}`}
+              position={toLatLng([p.stand.x, p.stand.y])}
+              zIndexOffset={isSel ? 1000 : named.has(p.stand_id) ? 500 : 0}
+              icon={pinIcon(
+                `<div class="stand-pin ${cls}">` +
+                  `<span class="badge lvl-${p.queue_level}">${dest ? '✓' : p.wait_minutes}</span>` +
+                  `<span class="name">${name}</span></div>`,
+              )}
+              eventHandlers={{ click: () => onStandClick?.(p.stand_id) }}
+            />
+          )
+        })
+      )}
 
+      {/* "You" = planet Nibiru */}
       {me && (
         <Marker
           position={toLatLng([me.x, me.y])}
           zIndexOffset={2000}
-          icon={pinIcon(`<div class="me-pin"><div class="dot"></div><div class="lbl">${text('status.you')}</div></div>`)}
+          icon={pinIcon(`<div class="me-pin"><div class="planet"></div><div class="lbl">${text('status.you')}</div></div>`)}
         />
       )}
 
       <FitTo points={points} home={me} />
-      <ZoomClass />
+      <ZoomWatcher onZoom={setZoom} />
+      <WheelPan />
     </MapContainer>
   )
 }
