@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useI18n } from '../i18n/I18nContext.jsx'
-import { Search, X, Bell, Globe, Utensils, Wine, Coffee, Mic, History, MapPin, ChevronRight, LayoutGrid } from 'lucide-react'
+import { Search, X, Bell, Globe, Utensils, Wine, Coffee, Mic, History, MapPin, ChevronRight, LayoutGrid, FlaskConical } from 'lucide-react'
 
 const CHIPS = [
   { id: 'all', icon: LayoutGrid },
@@ -28,7 +28,7 @@ function loadHistory() {
   }
 }
 
-export default function TopBar({ zones, stands, category, onCategory, onPickStand, onPickZone, alertCount, onBell, offline, minutesAhead }) {
+export default function TopBar({ zones, stands, category, onCategory, onPickStand, onPickZone, alertCount, onBell, offline, minutesAhead, onDemoIncident }) {
   const { t, lang, setLang } = useI18n()
 
   const [query, setQuery] = useState('')
@@ -322,7 +322,7 @@ export default function TopBar({ zones, stands, category, onCategory, onPickStan
       )}
 
       {/* Status indicators */}
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
 
         {offline && (
           <span className="rounded-full bg-gray-900 px-3 py-1 text-xs font-semibold text-white">
@@ -334,6 +334,21 @@ export default function TopBar({ zones, stands, category, onCategory, onPickStan
           <span className="brand-gradient rounded-full px-3 py-1 text-xs font-semibold text-white">
             {t('time.estimate', { minutes: minutesAhead })}
           </span>
+        )}
+
+        {/* Organizer event simulation — demo only */}
+        {!searchOpen && onDemoIncident && (
+          <button type="button" onClick={onDemoIncident} className="ml-auto flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm transition active:scale-95">
+
+            <FlaskConical size={16} className="shrink-0 text-brand-purple" />
+
+            {t('evac.demo_start')}
+
+            <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-purple">
+              DEMO
+            </span>
+
+          </button>
         )}
 
       </div>
