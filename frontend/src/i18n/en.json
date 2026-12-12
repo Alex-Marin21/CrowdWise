@@ -58,6 +58,7 @@
   "nav.arrival": "Arrival {time}",
   "nav.avoiding": "Avoiding the crowded area",
   "nav.done": "Done",
+  "nav.recenter": "Re-center",
   "nav.stop": "Stop",
   "nav.avoided_label": "Full · avoided",
   "nav.show_details": "Route details",

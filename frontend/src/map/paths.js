@@ -159,3 +159,26 @@ export function endAtStand(line, stand, zoneById) {
   for (let k = next[leave.k]; k && k !== tmp; k = next[k]) walk.push(pos[k])
   return [...line.slice(0, leave.i + 1), ...walk, att.p, target, ...rest]
 }
+
+// ---------------------------------------------------------------- walking along a line
+export const lineLength = (line) => line.reduce((sum, p, i) => (i ? sum + dist(line[i - 1], p) : 0), 0)
+
+// The point after walking `walked` px along the line (stops at both ends).
+export function pointAt(line, walked) {
+  let left = Math.max(0, walked)
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]]
+    const d = dist(a, b)
+    if (d > 0 && left <= d) return [a[0] + ((b[0] - a[0]) * left) / d, a[1] + ((b[1] - a[1]) * left) / d]
+    left -= d
+  }
+  return line[line.length - 1]
+}
+
+// Walking direction in degrees (0 = up on the map, 90 = right). Looks a bit ahead,
+// so the camera starts to turn just before the corner and ignores tiny bends.
+export function headingAt(line, walked) {
+  const at = Math.min(walked, lineLength(line))
+  const [a, b] = [pointAt(line, at - 6), pointAt(line, at + 18)]
+  return (Math.atan2(b[0] - a[0], a[1] - b[1]) * 180) / Math.PI
+}
