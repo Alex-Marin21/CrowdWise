@@ -59,6 +59,7 @@ def test_state_at_opening_time(monkeypatch):
 def test_clock_loops_at_closing_time(monkeypatch):
     clock = replay.ReplayClock(datetime(2026, 7, 17, 21), speed=10)
     assert clock.window == 7 * 3600
+    clock.started = 0  # a real start time makes the float math below off by a fraction of a second
     for real_seconds, expected in [(6, "21:01:00"), (2519, "03:59:50"), (2520, "21:00:00")]:
         monkeypatch.setattr(replay.time, "monotonic", lambda: clock.started + real_seconds)
         assert clock.now().strftime("%H:%M:%S") == expected
