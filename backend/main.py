@@ -93,6 +93,15 @@ def state(minutes_ahead: int = 0, rain_start: datetime | None = None, rain_end: 
     return crowd.get_state(minutes_ahead, (rain_start.isoformat(), rain_end.isoformat()))
 
 
+def counts_in(now: datetime, minutes_ahead: int) -> dict[str, int]:
+    return crowd.predictions(now, crowd.rain_forecast(now))[minutes_ahead] if minutes_ahead else crowd.counts_at(now)
+
+
+def density_in(now: datetime, minutes_ahead: int) -> dict[str, float]:
+    counts = counts_in(now, minutes_ahead)
+    return {z["id"]: counts[z["id"]] / z["capacity"] for z in crowd.ZONES}
+
+
 @app.get("/api/evacuation")
 def evacuation(incident_zone: str | None = None, minutes_ahead: int = 0):
     """Which gate each zone should use, the route (around the incident zone) and how long it takes."""
@@ -103,9 +112,52 @@ def evacuation(incident_zone: str | None = None, minutes_ahead: int = 0):
     from prediction.evacuation import evacuation_plan  # here: a broken module must not stop the server
 
     now = replay.clock.now()
-    counts = crowd.predictions(now, crowd.rain_forecast(now))[minutes_ahead] if minutes_ahead else crowd.counts_at(now)
+    counts = counts_in(now, minutes_ahead)
     return {"time": (now + timedelta(minutes=minutes_ahead)).isoformat(), "minutes_ahead": minutes_ahead,
             **evacuation_plan(counts, incident_zone)}
+
+
+@app.get("/api/balance")
+def balance():
+    """The queues now, if everyone gets the same tip, and if CrowdWise spreads the people (balance.py)."""
+    from .balance import balance as spread  # here: balance.py is a demo extra, the server starts without it
+
+    now = replay.clock.now()
+    return {"time": now.isoformat(), **spread(density_in(now, 0))}
+
+
+def whatif_time(at: datetime | None) -> datetime:
+    now = at or replay.clock.now()
+    if now.tzinfo or not crowd.counts_at(now):
+        raise ApiError(400, "invalid_time", "at must be a local time when the park is open, like 2026-07-17T23:20:00")
+    return now
+
+
+@app.get("/api/whatif/shows")
+def whatif_shows():
+    """The shows of this evening that the organizer can still move. `time` goes back as `at` in /api/whatif."""
+    from . import whatif
+
+    now = replay.clock.now()
+    return {"time": now.isoformat(), "shows": whatif.shows(now)}
+
+
+@app.get("/api/whatif")
+def what_if(show: str | None = None, shift: int = 0, close_gate: str | None = None, at: datetime | None = None):
+    """The rest of the evening with the program and with one change: a moved show or a closed gate."""
+    from . import whatif
+
+    now = whatif_time(at)
+    if close_gate is not None:
+        if close_gate not in whatif.GATES:
+            raise ApiError(404, "unknown_gate", f"Gate '{close_gate}' does not exist")
+        return whatif.close_gate(now, close_gate)
+    option = next((s for s in whatif.shows(now) if s["id"] == show), None)
+    if option is None:
+        raise ApiError(404, "unknown_show", f"Show '{show}' cannot be moved")
+    if shift not in option["shifts"]:
+        raise ApiError(400, "invalid_shift", f"shift must be one of {option['shifts']}")
+    return whatif.move_show(now, show, shift)
 
 
 @app.get("/api/route")

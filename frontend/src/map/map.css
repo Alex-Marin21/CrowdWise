@@ -68,7 +68,7 @@
 .zone-label.hidden { display: none; }
 
 /* zoomed out: hide names so the map stays readable */
-.zoomed-out .stand-pin:not(.selected):not(.destination):not(.group) .name,
+.zoomed-out .stand-pin:not(.selected):not(.destination):not(.group):not(.longest) .name,
 .zoomed-out .zone-label:not(.stage):not(.avoided) { display: none; }
 
 /* invisible tap area over a building drawn on the map */

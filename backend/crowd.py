@@ -63,6 +63,10 @@ def popularity(stand_id: str) -> float:
     return 0.5 + crc32(stand_id.encode()) % 101 / 100
 
 
+def queue_level(minutes: int) -> str:
+    return "high" if minutes >= 10 else "medium" if minutes >= 5 else "low"
+
+
 def stand_queues(density_by_zone: dict[str, float]) -> list[dict]:
     """Estimated queue at each food, coffee and nightlife stand, from how full its zone is."""
     queues = []
@@ -70,7 +74,7 @@ def stand_queues(density_by_zone: dict[str, float]) -> list[dict]:
         minutes = round(FULL_ZONE_WAIT * min(density_by_zone[s["zone_id"]], 1.2) * popularity(s["id"]))
         queues.append({"stand_id": s["id"], "zone_id": s["zone_id"], "category": s["category"],
                        "wait_minutes": minutes,
-                       "queue_level": "high" if minutes >= 10 else "medium" if minutes >= 5 else "low"})
+                       "queue_level": queue_level(minutes)})
     return queues
 
 

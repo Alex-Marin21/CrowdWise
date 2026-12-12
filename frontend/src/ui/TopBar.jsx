@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useI18n } from '../i18n/I18nContext.jsx'
-import { Search, X, Bell, Globe, Utensils, Wine, Coffee, Mic, History, MapPin, ChevronRight, LayoutGrid, FlaskConical } from 'lucide-react'
+import { Search, X, Bell, Globe, Utensils, Wine, Coffee, Mic, History, MapPin, ChevronRight, LayoutGrid, ClipboardList } from 'lucide-react'
 
 const CHIPS = [
   { id: 'all', icon: LayoutGrid },
@@ -28,7 +28,7 @@ function loadHistory() {
   }
 }
 
-export default function TopBar({ zones, stands, category, onCategory, onPickStand, onPickZone, alertCount, onBell, offline, minutesAhead, onDemoIncident }) {
+export default function TopBar({ zones, stands, category, onCategory, onPickStand, onPickZone, alertCount, onBell, offline, minutesAhead, onOrganizer }) {
   const { t, lang, setLang } = useI18n()
 
   const [query, setQuery] = useState('')
@@ -336,13 +336,13 @@ export default function TopBar({ zones, stands, category, onCategory, onPickStan
           </span>
         )}
 
-        {/* Organizer event simulation — demo only */}
-        {!searchOpen && onDemoIncident && (
-          <button type="button" onClick={onDemoIncident} className="ml-auto flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm transition active:scale-95">
+        {/* Organizer tools — demo only */}
+        {!searchOpen && (
+          <button type="button" onClick={onOrganizer} className="ml-auto flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm transition active:scale-95">
 
-            <FlaskConical size={16} className="shrink-0 text-brand-purple" />
+            <ClipboardList size={16} className="shrink-0 text-brand-purple" />
 
-            {t('evac.demo_start')}
+            {t('organizer.open')}
 
             <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-purple">
               DEMO
