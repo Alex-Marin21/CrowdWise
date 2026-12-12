@@ -100,11 +100,6 @@
 .letter-hit { width: 36px; height: 36px; border-radius: 50%; transform: translate(-50%, -50%); cursor: pointer; }
 /* stands with no queue estimate (shops, beauty, info...) */
 .lvl-none { background: #9aa0b4; }
-
-/* rain over the flat map (Rain.jsx); the 3D map has its own (rain3d.js) */
-.rain { position: absolute; inset: 0; z-index: 850; width: 100%; height: 100%; pointer-events: none;
-  background: rgba(58, 78, 112, .28); animation: rain-in 1.2s ease-out; }
-@keyframes rain-in { from { opacity: 0; } }
 /* Evacuation mode (EvacuationLayer.jsx) */
 .evacuating .stand-pin, .evacuating .zone-label:not(.avoided) { opacity: 0.25; }
 .evac-flow { animation: evac-flow 0.9s linear infinite; }
@@ -124,3 +119,82 @@
 .evac-gate .info { background: #fff; color: #14532d; font: 700 11px system-ui; padding: 2px 8px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 .evac-gate.yours .door { animation: evac-door 1s ease-in-out infinite alternate; }
 @keyframes evac-door { to { transform: scale(1.12); box-shadow: 0 0 0 8px rgba(22,163,74,.3); } }
+
+/* rain over the flat map (Rain.jsx); the 3D map has its own (rain3d.js) */
+.rain { position: absolute; inset: 0; z-index: 850; width: 100%; height: 100%; pointer-events: none;
+  background: rgba(58, 78, 112, .28); animation: rain-in 1.2s ease-out; }
+@keyframes rain-in { from { opacity: 0; } }
+
+/* Legend (MapLegend.jsx): ⓘ button on the map + the panel it opens */
+.map-legend-btn {
+  position: absolute; right: 12px; top: var(--legend-top, 170px); z-index: 950; width: 42px; height: 42px;
+  display: grid; place-items: center; border-radius: 50%; background: #fff; color: #7b2cf5;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .2); cursor: pointer;
+}
+.map-legend-btn:active { transform: scale(.94); }
+.map-legend-back { position: absolute; inset: 0; z-index: 1200; background: rgba(15, 10, 30, .35); display: flex; align-items: flex-end; justify-content: center; }
+.map-legend {
+  width: 100%; max-width: 440px; max-height: 80%; overflow-y: auto; background: #fff; border-radius: 22px 22px 0 0;
+  padding: 16px 18px 22px; box-shadow: 0 -6px 24px rgba(0, 0, 0, .2); font: 13px system-ui; color: #1f1f1f;
+  animation: legend-up .25s ease-out;
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .map-legend-back { align-items: center; }
+  .map-legend { border-radius: 22px; max-height: 92%; }
+}
+@keyframes legend-up { from { transform: translateY(30px); opacity: 0; } }
+.map-legend .legend-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.map-legend h2 { font: 800 17px system-ui; margin: 0; }
+.map-legend .legend-head button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #f1f1f4; cursor: pointer; }
+.map-legend h3 { font: 700 11px system-ui; text-transform: uppercase; letter-spacing: .06em; color: #8a8a99; margin: 14px 0 6px; }
+.map-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.map-legend .legend-last { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eee; }
+.legend-row { display: flex; align-items: center; gap: 12px; line-height: 1.3; }
+.legend-icon { flex: 0 0 48px; display: flex; justify-content: center; align-items: center; min-height: 26px; }
+.legend-sample { transform: none !important; }
+.zone-label.legend-sample { width: auto; padding: 3px 10px; }
+.legend-blob { width: 30px; height: 30px; border-radius: 50%; }
+.legend-planet { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffe6f2 0%, #ff9ccb 22%, #f2489a 58%, #b81466 100%); box-shadow: 0 0 0 3px #fff, 0 0 10px 3px rgba(242, 72, 154, .45); }
+.legend-letter { width: 24px; height: 24px; border-radius: 50%; background: #7b2cf5; color: #fff; font: 800 12px/24px system-ui; text-align: center; }
+.legend-incident { width: 30px; height: 30px; border-radius: 50%; background: rgba(239, 68, 68, .3); border: 3px solid #ef4444; color: #ef4444; font: 900 13px/24px system-ui; text-align: center; box-sizing: border-box; }
+.legend-exit { background: #16a34a; border: 2px solid #fff; border-radius: 8px; padding: 2px 6px; box-shadow: 0 1px 5px rgba(0, 0, 0, .3); }
+.legend-rain { width: 36px; height: 22px; border-radius: 6px; background: repeating-linear-gradient(105deg, rgba(255,255,255,.7) 0 1px, transparent 1px 6px), rgba(58, 78, 112, .45); }
+.legend-tag { min-width: 28px; height: 22px; padding: 0 6px; border-radius: 6px; font: 900 12px/22px system-ui; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+
+/* Stand codes (standCodes.js): M1, B4... small tag next to the queue badge, only when zoomed in */
+.stand-pin .code { display: none; order: -1; margin-right: -6px; padding: 0 4px; height: 15px; border-radius: 5px; border: 1.5px solid #fff;
+  color: #fff; font: 800 9px/12px system-ui; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); align-self: flex-start; }
+.zoomed-in .stand-pin .code, .stand-pin.selected .code, .stand-pin.destination .code { display: inline-block; }
+
+/* Places list (PlacesList.jsx): button under the ⓘ + the panel (reuses the legend panel look) */
+.map-places-btn {
+  position: absolute; right: 12px; top: calc(var(--legend-top, 170px) + 52px); z-index: 950; width: 42px; height: 42px;
+  display: grid; place-items: center; border-radius: 50%; background: #fff; color: #7b2cf5; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); cursor: pointer;
+}
+.map-places-btn:active { transform: scale(.94); }
+.map-legend.places { max-height: 85%; }
+.places-search { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; padding: 9px 12px; border-radius: 12px; background: #f1f1f4; color: #8a8a99; }
+.places-search input { flex: 1; border: 0; background: none; outline: none; font: 14px system-ui; color: #1f1f1f; }
+.places-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.places-tabs button { flex: none; padding: 6px 11px; border-radius: 999px; background: #f1f1f4; font: 600 12px system-ui; cursor: pointer; white-space: nowrap; }
+.places-tabs button b { color: var(--c, #1f1f1f); }
+.places-tabs button.on { background: #1f1f1f; color: #fff; }
+.places-tabs button.on b { color: #fff; }
+.place-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; text-align: left; cursor: pointer; }
+.place-row:active { background: #f4f0fb; }
+.place-code { flex: 0 0 38px; height: 24px; border-radius: 7px; color: #fff; font: 800 11px/24px system-ui; text-align: center; }
+.place-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.place-name b { font: 700 13px system-ui; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place-name small { font: 11px system-ui; color: #8a8a99; }
+.place-wait { flex: none; padding: 2px 8px; border-radius: 999px; color: #fff; font: 700 11px system-ui; }
+.places-none { text-align: center; color: #8a8a99; padding: 20px 0; }
+
+/* "Take me to the exit" (MapView.jsx, evacuation) */
+.evac-go {
+  position: absolute; right: 14px; bottom: var(--evac-go-bottom, 28px); z-index: 960;
+  padding: 14px 22px; border-radius: 999px; background: #16a34a; color: #fff; font: 800 15px system-ui; white-space: nowrap;
+  border: 3px solid #fff; box-shadow: 0 6px 20px rgba(22, 163, 74, .45); cursor: pointer; animation: evac-go 1.4s ease-in-out infinite;
+}
+.evac-go.stop { background: #1f1f1f; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); animation: none; padding: 10px 18px; font-size: 13px; }
+.evac-go:active { transform: scale(.96); }
+@keyframes evac-go { 50% { box-shadow: 0 6px 20px rgba(22, 163, 74, .45), 0 0 0 10px rgba(22, 163, 74, .18); } }
