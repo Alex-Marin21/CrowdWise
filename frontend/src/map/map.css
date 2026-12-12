@@ -73,3 +73,19 @@
 
 /* invisible tap area over a building drawn on the map */
 .landmark { width: 64px; height: 56px; transform: translate(-50%, -50%); cursor: pointer; }
+
+/* navigation camera (NavCamera.jsx): the map is a tilted floor that turns under "You" */
+.map-view { background: #e4f2d2; perspective: 1100px; perspective-origin: 50% 60%; }
+.leaflet-container.nav-3d { overflow: visible; transform-origin: 0 0; will-change: transform; }
+.leaflet-container.nav-out { transition: transform .45s ease-out; }
+/* pins and names stay upright and readable while the map turns */
+.nav-3d .pin > * { transform-origin: 0 0; rotate: var(--heading, 0deg); scale: 1 var(--stretch, 1); }
+.nav-3d.nav-out .pin > * { transition: rotate .45s ease-out, scale .45s ease-out; }
+.map-letter { transform-box: fill-box; transform-origin: center; rotate: var(--letters, 0deg); }
+/* while the camera follows, "You" are drawn on screen (.nav-puck), not on the map */
+.nav-3d:not(.nav-out) .me-pin.on-map { display: none; }
+.nav-puck { position: absolute; top: 0; left: 0; z-index: 901; width: 0; height: 0; pointer-events: none; }
+.nav-puck .me-pin { position: absolute; width: max-content; }
+.nav-puck .beam { position: absolute; left: -45px; bottom: 0; width: 90px; height: 95px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(214, 21, 140, .55), transparent 70%);
+  clip-path: polygon(50% 100%, 0 0, 100% 0); }

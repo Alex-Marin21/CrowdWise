@@ -219,7 +219,7 @@ function Road({ d, w = 26, name, nx, ny, rot = 0 }) {
 
 function Letter({ x, y, l, r = 20 }) {
   return (
-    <g>
+    <g className="map-letter">
       <circle cx={x} cy={y} r={r} fill={C.letter} stroke="#fff" strokeWidth="4" />
       <text x={x} y={y + r * 0.38} textAnchor="middle" fontSize={r * 1.1} fontWeight="800" fill="#fff">{l}</text>
     </g>
