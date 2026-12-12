@@ -29,7 +29,7 @@
 .lvl-low { background: #22c55e; } .lvl-medium { background: #eab308; } .lvl-high { background: #ef4444; }
 
 /* zone names: small gray text like the design */
-.zone-label { transform: translate(-50%, -50%); font: 600 10.5px system-ui; color: #6b6b6b; white-space: nowrap;
+.zone-label { width: max-content; transform: translate(-50%, -50%); font: 600 10.5px system-ui; color: #6b6b6b; white-space: nowrap;
   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
 .zone-label.stage { background: #fff; padding: 3px 9px; border-radius: 999px; color: #1f1f1f; font-weight: 700;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .18); text-shadow: none; }
@@ -70,3 +70,6 @@
 /* zoomed out: hide names so the map stays readable */
 .zoomed-out .stand-pin:not(.selected):not(.destination):not(.group) .name,
 .zoomed-out .zone-label:not(.stage):not(.avoided) { display: none; }
+
+/* invisible tap area over a building drawn on the map */
+.landmark { width: 64px; height: 56px; transform: translate(-50%, -50%); cursor: pointer; }
