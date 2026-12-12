@@ -110,7 +110,7 @@ function ZoneGroups({ groups, zoneName }) {
       position={toLatLng([g.zone.x, g.zone.y - 40])}
       zIndexOffset={600}
       icon={pinIcon(
-        `<div class="stand-pin group"><span class="badge lvl-${g.level}">${g.min}</span>` +
+        `<div class="stand-pin group"><span class="badge lvl-${g.level}">${Number.isFinite(g.min) ? g.min : '•'}</span>` +
           `<span class="name">${zoneName(g.zone)} · ${g.count}</span></div>`,
       )}
       eventHandlers={{ click: () => map.flyTo(toLatLng([g.zone.x, g.zone.y + 60]), 0.75, { duration: 0.5 }) }}
@@ -126,7 +126,7 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  * Props (all data comes from src/api.js):
  *  zones, stands        – GET /api/zones, GET /api/stands
  *  state                – GET /api/state (colors = zones[].level, pins = queues[])
- *  category             – 'food' | 'nightlife' | 'coffee' | 'stages'
+ *  category             – 'all' | 'food' | 'nightlife' | 'coffee' | 'stages'
  *  meZone               – zone id where "You" is shown
  *  selectedStandId      – highlighted stand
  *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
@@ -165,14 +165,28 @@ export default function MapView({
 
   // stands of the active chip that have a queue estimate
   const selected = standById[selectedStandId]
+  const queueOf = Object.fromEntries((state?.queues ?? []).map((q) => [q.stand_id, q]))
   const pins =
     category === 'stages'
       ? []
-      : (state?.queues ?? [])
-          .filter((q) => q.category === category && standById[q.stand_id]?.x != null)
-          .map((q) => ({ ...q, stand: standById[q.stand_id] }))
+      : category === 'all'
+        ? // "All": every stand that has a place on the map; no queue estimate → grey "•"
+          stands
+            .filter((s) => s.x != null)
+            .map((s) =>
+              queueOf[s.id]
+                ? { ...queueOf[s.id], stand: s }
+                : { stand_id: s.id, zone_id: s.zone_id, wait_minutes: '•', queue_level: 'none', stand: s },
+            )
+        : (state?.queues ?? [])
+            .filter((q) => q.category === category && standById[q.stand_id]?.x != null)
+            .map((q) => ({ ...q, stand: standById[q.stand_id] }))
   const named = new Set(
-    [...pins].sort((a, b) => a.wait_minutes - b.wait_minutes).slice(0, NAMED_PINS).map((p) => p.stand_id),
+    pins
+      .filter((p) => typeof p.wait_minutes === 'number')
+      .sort((a, b) => a.wait_minutes - b.wait_minutes)
+      .slice(0, NAMED_PINS)
+      .map((p) => p.stand_id),
   )
 
   // a chosen stand with no queue estimate (shops, Lidl...) still needs its pin
@@ -184,9 +198,9 @@ export default function MapView({
   const grouped = zoom < GROUP_BELOW && !selected
   const groups = Object.values(
     pins.reduce((acc, p) => {
-      const g = (acc[p.zone_id] ??= { zone: zoneById[p.zone_id], min: Infinity, count: 0, level: 'low' })
+      const g = (acc[p.zone_id] ??= { zone: zoneById[p.zone_id], min: Infinity, count: 0, level: 'none' })
       g.count += 1
-      if (p.wait_minutes < g.min) {
+      if (typeof p.wait_minutes === 'number' && p.wait_minutes < g.min) {
         g.min = p.wait_minutes
         g.level = p.queue_level
       }
