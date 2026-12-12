@@ -5,9 +5,9 @@ import { alertText } from './format.js'
 import Sheet from './Sheet.jsx'
 import TimeSlider from './TimeSlider.jsx'
 
-export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onStage, onAlerts }) {
+export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onStage, onAlerts, initialCollapsed = false }) {
   const { t } = useI18n()
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState(initialCollapsed)
 
   const alert = state?.alerts?.[0]
   const zoneState = state?.zones?.find((z) => z.id === alert?.zone_id)

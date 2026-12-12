@@ -155,6 +155,7 @@ export default function App() {
 
       {panel.type === 'home' && (
         <HomeSheet
+          initialCollapsed={panel.collapsed ?? false}
           state={state}
           minutesAhead={minutesAhead}
           onMinutes={setMinutesAhead}
@@ -167,7 +168,7 @@ export default function App() {
         />
       )}
 
-      {panel.type === 'stand' && <StandSheet item={selectedItem} alternatives={alternatives} onGo={goToStand} onClose={home} />}
+      {panel.type === 'stand' && <StandSheet item={selectedItem} alternatives={alternatives} onGo={goToStand} onClose={() => setPanel({ type: 'home', collapsed: true })} />}
 
       {panel.type === 'zone' && (
         <ZoneSheet
