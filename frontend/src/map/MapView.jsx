@@ -4,6 +4,7 @@ import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
 import BaseMap, { CANVAS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
+import NavScene from './NavScene.jsx'
 import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
 import './map.css'
 
@@ -106,6 +107,13 @@ function ZoneGroups({ groups, zoneName }) {
   ))
 }
 
+const DestinationPin = ({ name }) => (
+  <div className="stand-pin destination">
+    <span className="badge lvl-low">✓</span>
+    <span className="name">{name}</span>
+  </div>
+)
+
 // Default texts until Maria's i18n is plugged in through the `t` prop.
 const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center' }
 const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
@@ -138,6 +146,9 @@ export default function MapView({
   const [following, setFollowing] = useState(true) // navigation camera behind "You"
   // draws the route far outside the screen too: the tilted camera sees more than the flat map
   const [renderer] = useState(() => L.svg({ padding: 3 }))
+  const [map, setMap] = useState(null)
+  const [scene, setScene] = useState('loading') // 3D map: loading | ready | failed (then navigation uses the flat map)
+  const walk = useRef(null) // progress of the simulated walk
   const meMarker = useRef(null)
   const puck = useRef(null)
   const dragStart = useRef(null)
@@ -192,11 +203,45 @@ export default function MapView({
   const routeLine = navLine?.map(toLatLng)
   useEffect(() => setFollowing(true), [navKey])
 
+  const use3d = scene === 'ready'
+  const heat = useMemo(
+    () =>
+      zoneStates
+        .map((zs) => ({ zs, z: zoneById[zs.id] }))
+        .filter(({ zs, z }) => z && z.type !== 'outside' && GRADIENTS[zs.level][1] > 0)
+        .map(({ zs, z }) => ({ x: z.x, y: z.y, radius: heatRadius(z, zs.density), color: GRADIENTS[zs.level][0], alpha: GRADIENTS[zs.level][1] })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, zoneById],
+  )
+  // names and pins over the 3D map: zones, what the route avoids and the destination (always visible)
+  const labels = zones
+    .filter((z) => z.type !== 'outside')
+    .map((z) => {
+      const avoided = route?.avoided?.includes(z.id)
+      const goal = route?.to === z.id && !isDestination
+      return {
+        id: z.id,
+        x: z.x,
+        y: z.y,
+        always: avoided || goal,
+        node: goal ? (
+          <DestinationPin name={`${zoneName(z)} · ${text('map.destination')}`} />
+        ) : (
+          <div className={`zone-label ${avoided ? 'avoided' : 'stage'}`}>{avoided ? `⚠ ${text('nav.avoided_label')}` : zoneName(z)}</div>
+        ),
+      }
+    })
+  if (isDestination && navLine) {
+    const [x, y] = navLine.at(-1)
+    labels.push({ id: selected.id, x, y, always: true, node: <DestinationPin name={`${selected.name} · ${text('map.destination')}`} /> })
+  }
+
   const start = me ? [me.x, me.y + 110] : FESTIVAL_CENTER
 
   return (
     <div className="map-view absolute inset-0 overflow-hidden">
       <MapContainer
+        ref={setMap}
         crs={L.CRS.Simple}
         center={toLatLng(start)}
         zoom={START_ZOOM}
@@ -312,13 +357,32 @@ export default function MapView({
           />
         )}
 
-        {navLine && <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} />}
+        {navLine && !use3d && (
+          <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} walk={walk} />
+        )}
         <CenterOnYou home={me} navigating={!!navLine} />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
       </MapContainer>
 
-      {navLine && following && (
+      {map && scene !== 'failed' && (
+        <NavScene
+          map={map}
+          mapHeight={H}
+          line={use3d ? navLine : null}
+          following={following}
+          heat={heat}
+          labels={labels}
+          routeColor={ROUTE_COLOR}
+          walk={walk}
+          youLabel={text('status.you')}
+          onReady={() => setScene('ready')}
+          onFail={() => setScene('failed')}
+          onGrab={() => setFollowing(false)}
+        />
+      )}
+
+      {navLine && following && !use3d && (
         <>
           {/* dragging or scrolling lets go of the camera, like Google Maps */}
           <div
