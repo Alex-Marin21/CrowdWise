@@ -245,6 +245,11 @@ export default function App() {
             setShowIntro(false)
             setAlertsOpen(true)
           }}
+          onOpenMap={() => {
+            setShowIntro(false)
+            setAlertsOpen(false)
+            setPanel({ type: 'home' })
+          }}
         />
       )}
     </div>

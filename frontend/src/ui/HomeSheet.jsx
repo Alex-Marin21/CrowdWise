@@ -1,4 +1,5 @@
-import { Utensils, CupSoda, Route, TriangleAlert, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
+import { Utensils, CupSoda, Route, TriangleAlert, ChevronRight, ChevronUp } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import { alertText } from './format.js'
 import Sheet from './Sheet.jsx'
@@ -6,11 +7,28 @@ import TimeSlider from './TimeSlider.jsx'
 
 export default function HomeSheet({ state, minutesAhead, onMinutes, onEat, onStage, onAlerts }) {
   const { t } = useI18n()
+  const [isCollapsed, setIsCollapsed] = useState(false)
+
   const alert = state?.alerts?.[0]
   const zoneState = state?.zones?.find((z) => z.id === alert?.zone_id)
 
+  // Collapsed menu
+  if (isCollapsed) {
+    return (
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] flex justify-center" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        <button
+          onClick={() => setIsCollapsed(false)}
+          className="brand-gradient pointer-events-auto flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-white shadow-lg transition-transform active:scale-95"
+        >
+          <ChevronUp size={18} />
+          {t('home.open_menu')}
+        </button>
+      </div>
+    )
+  }
+
   return (
-    <Sheet>
+    <Sheet onClose={() => setIsCollapsed(true)}>
       <p className="text-sm text-gray-500">{t('home.hi')} 👋</p>
       <h2 className="mb-3 text-xl font-extrabold">{t('home.question')}</h2>
 
