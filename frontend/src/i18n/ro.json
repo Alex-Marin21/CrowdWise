@@ -26,6 +26,7 @@
   "home.eat_sub": "Cea mai mică coadă: {name} · {minutes} min",
   "home.stage": "Du-mă la o scenă",
   "home.stage_sub": "Cele mai libere primele",
+  "map.destination": "Destinație",
   "time.now": "Acum",
   "time.title": "Predicția aglomerației",
   "time.estimate": "Estimare · peste {minutes} min",

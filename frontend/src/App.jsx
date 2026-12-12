@@ -97,9 +97,6 @@ export default function App() {
   const navStand = panel.type === 'nav' && panel.standId ? standById[panel.standId] : null
   const route = useRoute(ME_ZONE, panel.type === 'nav' ? panel.to : null, minutesAhead)
 
-  const shownRoute =
-    route && navStand ? { ...route, points: [...route.points, [navStand.x, navStand.y]] } : route
-
   const openStand = (id) => {
     const s = standById[id]
     if (!s) return
@@ -129,9 +126,10 @@ export default function App() {
           category={navigating ? (navStand?.category ?? 'stages') : category}
           meZone={ME_ZONE}
           selectedStandId={panel.type === 'stand' ? panel.id : panel.standId}
-          route={navigating ? shownRoute : null}
+          route={navigating ? route : null}
           onZoneClick={(id) => !navigating && openZone(id)}
           onStandClick={(id) => !navigating && openStand(id)}
+          t={t}
         />
       )}
 

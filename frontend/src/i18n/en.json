@@ -26,6 +26,7 @@
   "home.eat_sub": "Shortest queue: {name} · {minutes} min",
   "home.stage": "Take me to a stage",
   "home.stage_sub": "Least crowded first",
+  "map.destination": "Destination",
   "time.now": "Now",
   "time.title": "Crowd forecast",
   "time.estimate": "Estimate · in {minutes} min",
