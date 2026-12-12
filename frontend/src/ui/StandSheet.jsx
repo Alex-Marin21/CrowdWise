@@ -1,28 +1,18 @@
 import { Footprints, Hourglass, Clock, Sparkles, Navigation, CircleCheck } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import Sheet from './Sheet.jsx'
+import Stat from './Stat.jsx'
 
-const QUEUE_COLORS = {
-  low: 'bg-green-50 text-green-700',
-  medium: 'bg-amber-50 text-amber-700',
-  high: 'bg-red-50 text-red-600'
+const QUEUE_TONES = {
+  low: 'green',
+  medium: 'amber',
+  high: 'red',
 }
 
 const QUEUE_DOTS = {
   low: 'bg-lvl-low',
   medium: 'bg-lvl-medium',
-  high: 'bg-lvl-high'
-}
-
-// Individual statistic card
-function StandStat({ icon: Icon, value, label, colors }) {
-  return (
-    <div className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl p-3 ${colors}`}>
-      <Icon size={20} strokeWidth={1.8} />
-      <div className="text-base font-extrabold">{value}</div>
-      <div className="text-xs opacity-80">{label}</div>
-    </div>
-  )
+  high: 'bg-lvl-high',
 }
 
 // Selected stand and faster alternatives
@@ -53,26 +43,11 @@ export default function StandSheet({ item, alternatives, onGo, onClose }) {
       {/* Time statistics */}
       <div className="mb-3 flex gap-2">
 
-        <StandStat
-          icon={Footprints}
-          value={walk != null ? `${walk} min` : '…'}
-          label={t('stand.walk')}
-          colors="bg-violet-50 text-brand-purple"
-        />
+        <Stat icon={Footprints} value={walk != null ? `${walk} min` : '…'} label={t('stand.walk')} />
 
-        <StandStat
-          icon={Hourglass}
-          value={queue ? `${queue.wait_minutes} min` : '–'}
-          label={t('stand.queue')}
-          colors={QUEUE_COLORS[queue?.queue_level] ?? 'bg-gray-100 text-gray-500'}
-        />
+        <Stat icon={Hourglass} value={queue ? `${queue.wait_minutes} min` : '–'} label={t('stand.queue')} tone={QUEUE_TONES[queue?.queue_level] ?? 'gray'} />
 
-        <StandStat
-          icon={Clock}
-          value={total != null ? `${total} min` : '…'}
-          label={t('stand.total')}
-          colors="bg-violet-50 text-brand-purple"
-        />
+        <Stat icon={Clock} value={total != null ? `${total} min` : '…'} label={t('stand.total')} tone="purple" />
 
       </div>
 
@@ -136,9 +111,8 @@ export default function StandSheet({ item, alternatives, onGo, onClose }) {
         onClick={() => onGo(stand.id, 0)}
         className="w-full rounded-2xl bg-gray-100 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-200 active:scale-[0.98]"
       >
-        {t('stand.stay', { minutes: total ?? '…' })}
+        {t('zone.take_me')}
       </button>
-
     </Sheet>
   )
 }

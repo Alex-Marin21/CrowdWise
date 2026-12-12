@@ -1,12 +1,14 @@
-import { ArrowUp, Check, MapPin, Hourglass, Footprints, Clock, Zap, X, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUp, Check, MapPin, Hourglass, Footprints, Clock, Zap, X, ShieldCheck, ChevronUp } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import { addMinutes, hhmm, walkMeters } from './format.js'
 import Sheet from './Sheet.jsx'
+import Stat from './Stat.jsx'
 
-const QUEUE_COLORS = {
-  low: 'bg-green-50 text-green-700',
-  medium: 'bg-amber-50 text-amber-700',
-  high: 'bg-red-50 text-red-600'
+const QUEUE_TONES = {
+  low: 'green',
+  medium: 'amber',
+  high: 'red',
 }
 
 // Approximate distance of the first route segment
@@ -23,17 +25,6 @@ function firstLegMeters(route) {
   if (!total) return 0
 
   return walkMeters((route.walk_minutes * len(p[0], p[1])) / total)
-}
-
-// Individual navigation statistic
-function NavStat({ icon: Icon, value, label, colors }) {
-  return (
-    <div className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl p-3 ${colors}`}>
-      <Icon size={20} strokeWidth={1.8} />
-      <div className="text-base font-extrabold">{value}</div>
-      <div className="text-xs opacity-80">{label}</div>
-    </div>
-  )
 }
 
 // Top navigation banner
@@ -95,8 +86,23 @@ export function NavBanner({ route, targetName, queueNote }) {
 // Bottom navigation panel
 export function NavSheet({ route, stand, queue, saved, onStop }) {
   const { t } = useI18n()
+  const [collapsed, setCollapsed] = useState(false)
 
   if (!route) return null
+
+  // Reopen the navigation panel
+  if (collapsed) {
+    return (
+      <button
+        onClick={() => setCollapsed(false)}
+        className="absolute left-1/2 z-[1000] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 py-3 text-sm font-bold text-brand-purple shadow-lg transition active:scale-95"
+        style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
+      >
+        <ChevronUp size={20} />
+        {t('nav.show_details')}
+      </button>
+    )
+  }
 
   const queueMin = queue?.wait_minutes ?? null
   const total = queueMin != null ? route.eta_minutes + queueMin : null
@@ -105,10 +111,10 @@ export function NavSheet({ route, stand, queue, saved, onStop }) {
   // Navigation to a stand
   if (stand) {
     return (
-      <Sheet>
+      <Sheet onClose={() => setCollapsed(true)}>
 
         {/* Saved time and arrival */}
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex items-center justify-between gap-2 pr-10">
 
           {saved > 0 ? (
             <span className="flex items-center gap-1 rounded-full bg-green-50 px-3 py-1.5 text-xs font-bold text-green-700">
@@ -139,11 +145,11 @@ export function NavSheet({ route, stand, queue, saved, onStop }) {
         {/* Time statistics */}
         <div className="mb-3 flex gap-2">
 
-          <NavStat icon={Footprints} value={`${route.eta_minutes} min`} label={t('stand.walk')} colors="bg-violet-50 text-brand-purple" />
+          <Stat icon={Footprints} value={`${route.eta_minutes} min`} label={t('stand.walk')} />
 
-          <NavStat icon={Hourglass} value={queueMin != null ? `${queueMin} min` : '–'} label={t('stand.queue')} colors={QUEUE_COLORS[queue?.queue_level] ?? 'bg-gray-100 text-gray-500'} />
+          <Stat icon={Hourglass} value={queueMin != null ? `${queueMin} min` : '–'} label={t('stand.queue')} tone={QUEUE_TONES[queue?.queue_level] ?? 'gray'} />
 
-          <NavStat icon={Clock} value={total != null ? `${total} min` : '–'} label={t('stand.total')} colors="bg-violet-50 text-brand-purple" />
+          <Stat icon={Clock} value={total != null ? `${total} min` : '–'} label={t('stand.total')} tone="purple" />
 
         </div>
 
@@ -159,10 +165,10 @@ export function NavSheet({ route, stand, queue, saved, onStop }) {
 
   // Navigation to a zone
   return (
-    <Sheet>
+    <Sheet onClose={() => setCollapsed(true)}>
 
       {/* Estimated duration and arrival */}
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2 pr-10">
 
         <div>
           <div className="text-3xl font-extrabold text-gray-900">
