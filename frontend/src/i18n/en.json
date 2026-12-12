@@ -60,6 +60,8 @@
   "nav.avoiding": "Avoiding the crowded area",
   "nav.done": "Done",
   "nav.recenter": "Re-center",
+  "nav.loading_3d": "Loading 3D…",
+  "nav.retry_3d": "No 3D · try again",
   "nav.stop": "Stop",
   "nav.avoided_label": "Full · avoided",
   "nav.show_details": "Route details",

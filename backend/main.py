@@ -1,4 +1,5 @@
 """CrowdWise API. JSON shapes and error codes: shared/contract.md."""
+from datetime import datetime, timedelta
 from http import HTTPStatus
 
 import networkx as nx
@@ -34,6 +35,8 @@ def on_validation_error(request: Request, e: RequestValidationError):
     first = e.errors()[0]
     if first["loc"][-1] == "minutes_ahead":
         return invalid_minutes_ahead()
+    if first["loc"][-1] in ("rain_start", "rain_end"):
+        return invalid_rain()
     return error(400, "missing_parameter", f"Missing parameter '{first['loc'][-1]}'")
 
 
@@ -49,6 +52,10 @@ def on_unexpected_error(request: Request, e: Exception):
 
 def invalid_minutes_ahead() -> JSONResponse:
     return error(400, "invalid_minutes_ahead", "minutes_ahead must be 0, 15, 30 or 60")
+
+
+def invalid_rain() -> JSONResponse:
+    return error(400, "invalid_rain", "rain_start and rain_end must both be local times like 2026-07-17T23:40:00, start before end")
 
 
 def check_zone(zone_id: str) -> None:
@@ -75,10 +82,30 @@ def stands(zone_id: str | None = None):
 
 
 @app.get("/api/state")
-def state(minutes_ahead: int = 0):
+def state(minutes_ahead: int = 0, rain_start: datetime | None = None, rain_end: datetime | None = None):
+    """rain_start + rain_end (optional) = rain forecast: the predictions and alerts take it into account."""
     if minutes_ahead not in crowd.MINUTES_AHEAD:
         return invalid_minutes_ahead()
-    return crowd.get_state(minutes_ahead)
+    if rain_start is None and rain_end is None:
+        return crowd.get_state(minutes_ahead)
+    if rain_start is None or rain_end is None or rain_start.tzinfo or rain_end.tzinfo or rain_start >= rain_end:
+        return invalid_rain()
+    return crowd.get_state(minutes_ahead, (rain_start.isoformat(), rain_end.isoformat()))
+
+
+@app.get("/api/evacuation")
+def evacuation(incident_zone: str | None = None, minutes_ahead: int = 0):
+    """Which gate each zone should use, the route (around the incident zone) and how long it takes."""
+    if minutes_ahead not in crowd.MINUTES_AHEAD:
+        return invalid_minutes_ahead()
+    if incident_zone is not None:
+        check_zone(incident_zone)
+    from prediction.evacuation import evacuation_plan  # here: a broken module must not stop the server
+
+    now = replay.clock.now()
+    counts = crowd.predictions(now)[minutes_ahead] if minutes_ahead else replay.counts_at(now)
+    return {"time": (now + timedelta(minutes=minutes_ahead)).isoformat(), "minutes_ahead": minutes_ahead,
+            **evacuation_plan(counts, incident_zone)}
 
 
 @app.get("/api/route")
