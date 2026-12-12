@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n/I18nContext.jsx'
-import { Search, X, Bell, Globe, Utensils, Wine, Coffee, Mic } from 'lucide-react'
+import { Search, X, Bell, Globe, Utensils, Wine, Coffee, Mic, History, MapPin, ChevronRight, LayoutGrid } from 'lucide-react'
 
 const CHIPS = [
+  { id: 'all', icon: LayoutGrid },
   { id: 'food', icon: Utensils },
   { id: 'nightlife', icon: Wine },
   { id: 'coffee', icon: Coffee },
@@ -78,7 +79,7 @@ export default function TopBar({ zones, stands, category, onCategory, onPickStan
       </div>
 
       {!q && (
-        <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {CHIPS.map((c) => (
             <button
               key={c.id}
