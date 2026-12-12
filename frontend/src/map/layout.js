@@ -1,21 +1,21 @@
-// Where the app UI covers the map, in screen px, so the map keeps routes and "You"
-// in the free part of the screen.
-//  Portrait: search bar on top, sheet at the bottom.
-//  Landscape (like Google Maps / Waze): the panel sits on the LEFT, max 400 px wide.
-export const SIDE_PANEL_MAX = 400
+// Which part of the map element is not covered by the UI. All sizes in px.
 
-export function isLandscape(el) {
-  return el.clientWidth > el.clientHeight
+// Same condition as "Mobile landscape layout" in index.css. There the open panel is beside the map
+// (the map element gets narrower), so only the search bar lies over the map.
+const isLandscape = () => window.matchMedia('(orientation: landscape) and (max-height: 600px)').matches
+
+/** Space to keep free on each side, e.g. when a route must fit on screen. */
+export function uiInsets() {
+  return isLandscape()
+    ? { left: 30, top: 110, right: 30, bottom: 30 }
+    : { left: 30, top: 150, right: 30, bottom: 340 } // search bar + chips above, sheet below
 }
 
-export function uiInsets(el) {
-  const w = el.clientWidth
-  if (isLandscape(el)) return { top: 70, bottom: 20, left: Math.min(SIDE_PANEL_MAX, w * 0.45) + 20, right: 20 }
-  return { top: 150, bottom: 340, left: 30, right: 30 }
-}
-
-// center of the free area (where "You" should be)
+/** Middle of the free part of the map element. */
 export function freeCenter(el) {
-  const i = uiInsets(el)
+  const i = uiInsets()
   return { x: (i.left + el.clientWidth - i.right) / 2, y: (i.top + el.clientHeight - i.bottom) / 2 }
 }
+
+/** Where "You" stay while the navigation camera follows: low on the screen, but above the sheet. */
+export const walkerY = (height) => (isLandscape() ? height * 0.7 : Math.max(height - 350, height * 0.42))

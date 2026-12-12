@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { shortAngle } from './paths.js'
+import { createRain } from './rain3d.js'
 
 // The 3D festival (public/nibiru_map.glb, made by nibiru/model3d/build_map.py): drawing only, no React.
 // Loaded on demand by NavScene.jsx. 10 map px = 1 unit, the middle of the official map is the origin.
@@ -10,6 +11,8 @@ const FOV = 45
 const HEAT_Y = 0.25 // just above the pavement
 const ROUTE_Y = 0.27
 const RAD = Math.PI / 180
+const SKY = { dry: new THREE.Color('#cfe9fa'), rain: new THREE.Color('#8b9fb3') }
+const RAIN_SECONDS = 1.2 // how fast the weather changes
 const LOOK_AROUND = { x: [300, 1900], y: [0, 1008] } // the user cannot drag the 3D map further than this
 
 const toWorld = ([x, y], height = 0) => new THREE.Vector3((x - MIDDLE[0]) / 10, height, (y - MIDDLE[1]) / 10)
@@ -78,14 +81,15 @@ export async function createScene(canvas, modelUrl, light = false) {
   renderer.shadowMap.type = THREE.PCFShadowMap
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#cfe9fa')
+  scene.background = SKY.dry.clone()
   scene.fog = new THREE.Fog('#cfe9fa')
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 900)
   const controls = new MapControls(camera, canvas)
   Object.assign(controls, { enableDamping: false, minDistance: 6, maxDistance: 160, maxPolarAngle: 80 * RAD, screenSpacePanning: false })
 
-  scene.add(new THREE.HemisphereLight('#ffffff', '#d9cdbb', 1.75))
-  const sun = new THREE.DirectionalLight('#fff4e0', 1.9)
+  const skyLight = new THREE.HemisphereLight('#ffffff', '#d9cdbb')
+  scene.add(skyLight)
+  const sun = new THREE.DirectionalLight('#fff4e0')
   sun.position.set(-20, 90, 60)
   sun.target.position.set(32, 0, 6)
   sun.castShadow = !light
@@ -95,10 +99,13 @@ export async function createScene(canvas, modelUrl, light = false) {
   sun.shadow.normalBias = 0.05
   scene.add(sun, sun.target)
 
+  const painted = new Set() // materials that get darker when wet
   try {
     const { scene: model } = await new GLTFLoader().loadAsync(modelUrl)
     model.traverse((o) => {
-      if (o.isMesh) o.castShadow = o.receiveShadow = true
+      if (!o.isMesh) return
+      o.castShadow = o.receiveShadow = true
+      if (o.material.name === 'paint') painted.add(o.material)
     })
     scene.add(model)
   } catch (e) {
@@ -109,6 +116,19 @@ export async function createScene(canvas, modelUrl, light = false) {
   // nothing in the model moves: one drawing of the shadows is enough
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
+
+  const rain = createRain(light)
+  scene.add(rain.group)
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let wet = 0 // 0 = sunny, 1 = raining
+  const setWeather = () => {
+    scene.background.lerpColors(SKY.dry, SKY.rain, wet)
+    scene.fog.color.copy(scene.background)
+    skyLight.intensity = 1.75 - 0.25 * wet
+    sun.intensity = 1.9 - 1.35 * wet
+    for (const m of painted) m.color.setRGB(1 - 0.2 * wet, 1 - 0.16 * wet, 1 - 0.1 * wet)
+  }
+  setWeather()
 
   const heat = new THREE.Group()
   const route = new THREE.Group()
@@ -209,13 +229,22 @@ export async function createScene(canvas, modelUrl, light = false) {
       return v.z > 1 ? null : { x: ((v.x + 1) / 2) * size.w, y: ((1 - v.y) / 2) * size.h, distance }
     },
 
+    /** Call on every frame. `now` = jump to the new weather instead of changing slowly. */
+    setRain(raining, seconds, dt, now = false) {
+      const goal = raining ? 1 : 0
+      const before = wet
+      wet = now ? goal : wet + Math.sign(goal - wet) * Math.min(Math.abs(goal - wet), dt / RAIN_SECONDS)
+      if (wet !== before) setWeather()
+      rain.update(seconds, controls.target, still ? 0 : wet)
+    },
+
     render() {
       resize()
       if (!size.w) return
       camera.setViewOffset(size.w, size.h, 0, -pose.shift, size.w, size.h)
       camera.updateMatrixWorld()
-      scene.fog.near = 90 + pose.distance
-      scene.fog.far = 330 + pose.distance * 2
+      scene.fog.near = (90 - 70 * wet) + pose.distance
+      scene.fog.far = (330 - 160 * wet) + pose.distance * 2
       renderer.render(scene, camera)
     },
 
@@ -224,6 +253,7 @@ export async function createScene(canvas, modelUrl, light = false) {
     dispose() {
       clear(heat)
       clear(route)
+      rain.dispose()
       softCircle.dispose()
       controls.dispose()
       renderer.dispose()
