@@ -246,3 +246,75 @@ def test_people_move_during_a_demo_shower(monkeypatch):
     people = {z["id"]: z["count"] for z in state["zones"]}
     assert people == crowd.counts_at(during)
     assert all(z["people"] == people[z["zone_id"]] for z in plan["zones"])
+
+
+def test_balance_spreads_people(monkeypatch):
+    freeze(monkeypatch, "2026-07-18T00:30:00")
+    body = client.get("/api/balance").json()
+    now, same_tip, crowdwise = body["now"], body["same_tip"], body["crowdwise"]
+    assert now["queues"] == client.get("/api/state").json()["queues"]  # "now" = what the map shows
+    assert crowdwise["total_minutes"] < now["total_minutes"] < same_tip["total_minutes"]
+    assert crowdwise["longest_wait"] < now["longest_wait"] < same_tip["longest_wait"]
+    category = {s["id"]: s["category"] for s in crowd.STANDS}
+    tips = [(t["from_stand_id"], to) for t in crowdwise["tips"] for to in t["to"]]
+    assert sum(to["people"] for _, to in tips) == crowdwise["moved_people"]
+    assert all(category[a] == category[to["stand_id"]] for a, to in tips)  # food for food, coffee for coffee
+
+
+def test_balance_with_empty_queues():
+    from backend.balance import balance
+    body = balance({z: 0 for z in crowd.ZONE_IDS})
+    assert body["crowdwise"]["moved_people"] == 0 and body["crowdwise"]["total_minutes"] == 0
+
+
+DJ_SNAKE = "nibiru_arena-1425"  # 23:45
+
+
+def whatif(**query):
+    return client.get("/api/whatif", params={"at": "2026-07-17T23:20:00", **query})
+
+
+def test_whatif_lists_shows_that_can_move(monkeypatch):
+    freeze(monkeypatch, "2026-07-17T23:20:00")
+    body = client.get("/api/whatif/shows").json()
+    dj = next(s for s in body["shows"] if s["id"] == DJ_SNAKE)
+    assert dj["name"] == "DJ Snake" and dj["shifts"] == [-15, 20, 40]  # Ozuna ends 15 minutes before
+    assert all(s["start"] > body["time"] for s in body["shows"])
+    freeze(monkeypatch, "2026-07-18T03:30:00")
+    assert client.get("/api/whatif/shows").json()["shows"] == []
+
+
+def test_whatif_late_show_fills_other_zones():
+    body = whatif(show=DJ_SNAKE, shift=20).json()
+    worst = body["moments"][body["worst"]]
+    plan, change = ({z["id"]: z for z in worst[k]} for k in ("plan", "change"))
+    assert change["nibiru_arena"]["count"] < plan["nibiru_arena"]["count"] / 2
+    assert change["nibiru_square"]["level"] == "high" and plan["nibiru_square"]["level"] != "high"
+    assert body["red_minutes"]["change"] > body["red_minutes"]["plan"]
+    for m in body["moments"]:  # nobody fits above the limit of a zone
+        limit = {z["id"]: max(1.15, z["density"]) for z in m["plan"]}
+        assert all(z["density"] <= limit[z["id"]] for z in m["change"])
+
+
+def test_whatif_next_show_waits():
+    from backend.whatif import move, program
+    old = [s for s in program("2026-07-17") if s["zone_id"] == "nibiru_arena"]
+    new = move(old, DJ_SNAKE, 40)
+    assert all(a["end"] <= b["start"] for a, b in zip(new, new[1:]))
+    assert move(old, DJ_SNAKE, 0) == old
+
+
+def test_whatif_closed_gate_slows_the_evacuation():
+    body = whatif(close_gate="entrance_nw").json()
+    assert body["other_gate"] == "entrance_se" and body["evacuation"]["change"] > 1.5 * body["evacuation"]["plan"]
+
+
+@pytest.mark.parametrize("query,status,code", [
+    ({"show": "nope", "shift": 20}, 404, "unknown_show"),
+    ({"show": DJ_SNAKE, "shift": -60}, 400, "invalid_shift"),
+    ({"close_gate": "medical"}, 404, "unknown_gate"),
+    ({"close_gate": "entrance_nw", "at": "2026-07-17T09:00:00"}, 400, "invalid_time"),
+])
+def test_whatif_errors(query, status, code):
+    r = whatif(**query)
+    assert r.status_code == status and r.json()["error"]["code"] == code

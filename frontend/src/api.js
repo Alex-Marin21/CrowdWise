@@ -89,6 +89,13 @@ export function getEvacuation(incidentZone, minutesAhead = 0) {
   )
 }
 
+// GET /api/balance (PROPOSAL, not in the contract yet): the queues now / same tip for all / CrowdWise.
+export const getBalance = () => get('/api/balance')
+
+// PROPOSAL: shows that can still be moved + what happens with a moved show or a closed gate.
+export const getWhatIfShows = () => get('/api/whatif/shows')
+export const getWhatIf = (change) => get(`/api/whatif?${new URLSearchParams(change)}`)
+
 // ---------------------------------------------------------------------------
 // Mock-only stand-in for the backend router, so the demo works with no server.
 // Same formula as contract section 6. In live mode the server does this.

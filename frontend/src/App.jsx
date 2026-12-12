@@ -1,23 +1,32 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getStands, getZones } from './api.js'
+import { getBalance, getStands, getZones } from './api.js'
 import { useCrowdState } from './hooks/useCrowdState.js'
 import { useRoute } from './hooks/useRoute.js'
 import { useEvacuation } from './hooks/useEvacuation.js'
+import { useWhatIf } from './hooks/useWhatIf.js'
 import { useWalkTimes } from './hooks/useWalkTimes.js'
 import { useI18n } from './i18n/I18nContext.jsx'
 import MapView from './map/MapView.jsx'
+import BalanceSheet from './ui/BalanceSheet.jsx'
 import AlertsSheet from './ui/AlertsSheet.jsx'
 import EvacuationBanner from './ui/EvacuationBanner.jsx'
 import HomeSheet from './ui/HomeSheet.jsx'
 import IntroScreen from './ui/IntroScreen.jsx'
 import { NavBanner, NavSheet } from './ui/Navigation.jsx'
+import OrganizerSheet from './ui/OrganizerSheet.jsx'
 import PickSheet from './ui/PickSheet.jsx'
 import StandSheet from './ui/StandSheet.jsx'
 import TopBar from './ui/TopBar.jsx'
+import WhatIfSheet from './ui/WhatIfSheet.jsx'
 import ZoneSheet from './ui/ZoneSheet.jsx'
 
 // No GPS in the demo: "You" are always in this zone.
 const ME_ZONE = 'comedy_club'
+
+// Parts of the map to show in the organizer tools: [[x, y], [x, y]]
+const STANDS_AREA = [[1060, 365], [1690, 665]]
+const FESTIVAL_AREA = [[860, 290], [1740, 850]]
+const GATES_AREA = [[660, 200], [1870, 920]]
 
 // Simulated incident location for the demo.
 const DEMO_INCIDENT_ZONE = 'nibiru_arena'
@@ -32,7 +41,7 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(true)
   const [alertsOpen, setAlertsOpen] = useState(false)
 
-  // panel: home | stand | zone | pick-food | pick-stage | nav | evacuation
+  // panel: home | stand | zone | pick-food | pick-stage | nav | evacuation | organizer | balance | whatif
   const [panel, setPanel] = useState({ type: 'home' })
 
   const { state, offline } = useCrowdState(minutesAhead)
@@ -104,6 +113,15 @@ export default function App() {
     }
   }
 
+  // Same moment, three versions of the queues: now | same_tip | crowdwise
+  const balance = panel.type === 'balance' ? panel.data[panel.mode] : null
+
+  // What if the organizer moves a show or closes a gate
+  const whatIf = useWhatIf(panel.type === 'whatif', t)
+
+  // Organizer tools: the map belongs to the tool, no search bar and no taps
+  const toolOpen = !!balance || panel.type === 'whatif'
+
   // Navigation
   const navigating = panel.type === 'nav'
   const navStand = navigating && panel.standId ? standById[panel.standId] : null
@@ -131,6 +149,18 @@ export default function App() {
 
   const home = () => setPanel({ type: 'home' })
 
+  // Compare the queues with and without CrowdWise (one moment: the numbers stay still while you switch)
+  const startBalance = () => {
+    getBalance()
+      .then((data) => {
+        setAlertsOpen(false)
+        setMinutesAhead(0)
+        setCategory('all')
+        setPanel({ type: 'balance', mode: 'now', data })
+      })
+      .catch(() => {})
+  }
+
   // Simulate an evacuation triggered by the organizers.
   const startEvacuationDemo = () => {
     setShowIntro(false)
@@ -153,15 +183,19 @@ export default function App() {
         {zones.length > 0 && (
           <MapView
             zones={zones} stands={stands}
-            state={evacuating ? nowState : state}
-            category={evacuating ? 'all' : navigating ? (navStand?.category ?? 'stages') : category}
+            state={evacuating ? nowState : balance && state ? { ...state, queues: balance.queues } : whatIf.zones ? { zones: whatIf.zones } : state}
+            frame={balance ? STANDS_AREA : whatIf.result ? (whatIf.result.closed_gate ? GATES_AREA : FESTIVAL_AREA) : null}
+            zoneNotes={whatIf.notes}
+            flows={balance?.tips}
+            flowColor={panel.mode === 'same_tip' ? '#ef4444' : '#7b2cf5'}
+            category={evacuating ? 'all' : panel.type === 'whatif' ? 'none' : navigating ? (navStand?.category ?? 'stages') : category}
             meZone={ME_ZONE}
             selectedStandId={panel.type === 'stand' ? panel.id : panel.standId}
             route={!evacuating && (navigating || previewTo) ? route : null}
             preview={!navigating && !evacuating}
             evacuation={evacuating ? evacuation : null}
-            onZoneClick={(id) => !evacuating && !navigating && openZone(id)}
-            onStandClick={(id) => !evacuating && !navigating && openStand(id)}
+            onZoneClick={(id) => !evacuating && !navigating && !toolOpen && openZone(id)}
+            onStandClick={(id) => !evacuating && !navigating && !toolOpen && openStand(id)}
             t={t}
           />
         )}
@@ -179,7 +213,7 @@ export default function App() {
             queueNote={navStand && queueById[navStand.id] ? `${navStand.name}: ${queueById[navStand.id].wait_minutes} min ${t('stand.queue')}` : null}
           />
 
-        ) : (
+        ) : !toolOpen && (
 
           <TopBar
             zones={zones} stands={stands}
@@ -188,7 +222,10 @@ export default function App() {
             alertCount={nowState?.alerts?.length ?? 0}
             onBell={() => setAlertsOpen(true)}
             offline={offline} minutesAhead={minutesAhead}
-            onDemoIncident={startEvacuationDemo}
+            onOrganizer={() => {
+              setAlertsOpen(false)
+              setPanel({ type: 'organizer' })
+            }}
           />
 
         )}
@@ -207,6 +244,32 @@ export default function App() {
             setPanel({ type: 'pick-stage' })
           }}
           onAlerts={() => setAlertsOpen(true)}
+        />
+      )}
+
+      {/* Organizer tools */}
+      {panel.type === 'organizer' && (
+        <OrganizerSheet
+          onWhatIf={() => {
+            setMinutesAhead(0)
+            setPanel({ type: 'whatif' })
+          }}
+          onBalance={startBalance}
+          onIncident={startEvacuationDemo}
+          onClose={() => setPanel({ type: 'home', collapsed: true })}
+        />
+      )}
+
+      {panel.type === 'whatif' && (
+        <WhatIfSheet whatIf={whatIf} onClose={() => setPanel({ type: 'organizer' })} />
+      )}
+
+      {/* With / without CrowdWise */}
+      {balance && (
+        <BalanceSheet
+          data={panel.data} mode={panel.mode}
+          onMode={(mode) => setPanel({ ...panel, mode })}
+          onClose={() => setPanel({ type: 'organizer' })}
         />
       )}
 
