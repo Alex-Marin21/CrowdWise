@@ -28,6 +28,7 @@ const GRADIENTS = {
   high: ['#ef4444', 0.5],
 }
 const ROUTE_COLOR = '#d6158c' // NIBIRU pink
+const EVAC_COLOR = '#16a34a' // evacuation: your way out (same green as EvacuationLayer)
 const USE_OFFICIAL_MAP = false // true = official NIBIRU image, false = our drawn map (BaseMap.jsx)
 const NAMED_PINS = 6 // stand names shown only for the fastest ones (+ selected), like the design
 const TRIES_3D = 4 // then navigation stays on the flat map
@@ -170,7 +171,7 @@ const DestinationPin = ({ name }) => (
 )
 
 // Default texts until Maria's i18n is plugged in through the `t` prop.
-const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center', 'nav.loading_3d': 'Loading 3D…', 'nav.retry_3d': 'No 3D · try again' }
+const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center', 'nav.loading_3d': 'Loading 3D…', 'nav.retry_3d': 'No 3D · try again', 'evac.take_me': 'Take me to the exit', 'evac.stop': 'Stop', 'evac.exit': 'EXIT' }
 const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 
 /**
@@ -203,6 +204,7 @@ export default function MapView({
 }) {
   const [zoom, setZoom] = useState(START_ZOOM)
   const [following, setFollowing] = useState(true) // navigation camera behind "You"
+  const [evacNav, setEvacNav] = useState(false) // "Take me to the exit": navigate your way out (flat + 3D)
   // draws the route far outside the screen too: the tilted camera sees more than the flat map
   const [renderer] = useState(() => L.svg({ padding: 3 }))
   const [map, setMap] = useState(null)
@@ -214,7 +216,11 @@ export default function MapView({
   const puck = useRef(null)
   const dragStart = useRef(null)
   const zoneName = (z) => (t ? t(`zones.${z.id}`) : shortName(z))
-  const text = (key) => (t ? t(key) : DEFAULT_TEXT[key])
+  // missing translation → t() gives back the key: use the map's own English text instead
+  const text = (key) => {
+    const v = t?.(key)
+    return v && v !== key ? v : DEFAULT_TEXT[key]
+  }
   const zoneById = useMemo(() => Object.fromEntries(zones.map((z) => [z.id, z])), [zones])
   const standById = useMemo(() => Object.fromEntries(stands.map((s) => [s.id, s])), [stands])
   const codes = useMemo(() => standCodes(stands), [stands]) // M1, B4... same as in the places list
@@ -271,14 +277,23 @@ export default function MapView({
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
   const line = route?.path ? walkLine(route.path, zoneById) : null
   const points = aroundFountains(line?.length && isDestination ? endAtStand(line, selected, zoneById) : line, zoneById)
-  const navKey = !preview && points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
-  const previewLine = preview && points?.length > 1 ? points.map(toLatLng) : null
+  // evacuation: your own way out (same line EvacuationLayer draws)
+  const myEvac = evacuation?.zones?.find((z) => z.zone_id === meZone)
+  const evacPoints = myEvac?.path?.length > 1 ? aroundFountains(walkLine(myEvac.path, zoneById), zoneById) : null
+  const evacNavOn = evacNav && !!evacPoints // evacuation over → no plan → navigation to the exit stops by itself
+  const navKey = evacNavOn
+    ? `evac|${myEvac.gate}`
+    : !preview && points?.length > 1
+      ? `${route.to}|${selectedStandId ?? ''}`
+      : null
+  const navColor = evacNavOn ? EVAC_COLOR : ROUTE_COLOR
+  const previewLine = !evacNavOn && preview && points?.length > 1 ? points.map(toLatLng) : null
   const previewing = useRef(false)
   previewing.current = !!previewLine || !!evacuation
   // The server always routes from the start zone, so keep the first line while you walk:
   // a new one (reloaded every 10 s) could pull "You" to another alley.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const navLine = useMemo(() => (navKey ? points : null), [navKey])
+  const navLine = useMemo(() => (navKey ? (evacNavOn ? evacPoints : points) : null), [navKey])
   const routeLine = navLine?.map(toLatLng)
   useEffect(() => setFollowing(true), [navKey])
 
@@ -310,7 +325,10 @@ export default function MapView({
         ),
       }
     })
-  if (isDestination && navLine) {
+  if (evacNavOn && navLine) {
+    const [x, y] = navLine.at(-1)
+    labels.push({ id: 'evac-exit', x, y, always: true, node: <div className="evac-gate yours"><div className="door">🚪 {text('evac.exit')}</div></div> })
+  } else if (isDestination && navLine) {
     const [x, y] = navLine.at(-1)
     labels.push({ id: selected.id, x, y, always: true, node: <DestinationPin name={`${selected.name} · ${text('map.destination')}`} /> })
   }
@@ -388,7 +406,7 @@ export default function MapView({
         {routeLine && (
           <>
             <Polyline positions={routeLine} pathOptions={{ color: '#fff', weight: 12, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} />
-            <Polyline positions={routeLine} pathOptions={{ color: ROUTE_COLOR, weight: 7, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeLine} pathOptions={{ color: navColor, weight: 7, lineCap: 'round', lineJoin: 'round' }} />
             <Polyline positions={routeLine} pathOptions={{ color: '#fff', weight: 3, dashArray: '0.1 12', lineCap: 'round' }} />
           </>
         )}
@@ -448,7 +466,7 @@ export default function MapView({
         {navLine && !use3d && (
           <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} walk={walk} />
         )}
-        {evacuation && <EvacuationLayer plan={evacuation} meZone={meZone} zoneById={zoneById} toLatLng={toLatLng} t={t} />}
+        {evacuation && <EvacuationLayer plan={evacuation} meZone={meZone} zoneById={zoneById} toLatLng={toLatLng} t={t} navigating={!!navLine} />}
         <CenterOnYou home={me} navigating={!!navLine} previewing={previewing} />
         <FitPreview line={previewLine} />
         <SizeWatcher />
@@ -467,6 +485,18 @@ export default function MapView({
 
       {raining && <Rain paused={!!navLine && use3d} />}
 
+      {/* evacuation: navigate to your exit like "Take me there" (3D when it is loaded, else the tilted flat map) */}
+      {evacPoints && !navLine && (
+        <button className="evac-go" onClick={() => setEvacNav(true)}>
+          🚪 {text('evac.take_me')}
+        </button>
+      )}
+      {evacNavOn && (
+        <button className="evac-go stop" onClick={() => setEvacNav(false)}>
+          ✕ {text('evac.stop')}
+        </button>
+      )}
+
       {/* ⓘ legend: hidden while navigating (the camera and the banners need the screen) */}
       {!navLine && <MapLegend t={t} />}
       {!navLine && (
@@ -484,7 +514,7 @@ export default function MapView({
           heat={heat}
           labels={labels}
           raining={raining}
-          routeColor={ROUTE_COLOR}
+          routeColor={navColor}
           walk={walk}
           youLabel={text('status.you')}
           onReady={() => setScene((s) => ({ ...s, status: 'ready' }))}

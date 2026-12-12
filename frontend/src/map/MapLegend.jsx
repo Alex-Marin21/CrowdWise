@@ -71,18 +71,19 @@ const Line = ({ color, dash, width = 5 }) => (
 const Blob = ({ color, faint }) => <span className="legend-blob" style={{ opacity: faint ? 0.35 : 1, background: `radial-gradient(circle, ${color} 0%, ${color}88 55%, transparent 72%)` }} />
 const Badge = ({ lvl, children }) => <span className={`stand-pin legend-sample`}><span className={`badge lvl-${lvl}`}>{children}</span></span>
 
+const Row = ({ icon, label }) => (
+  <li className="legend-row">
+    <span className="legend-icon">{icon}</span>
+    <span>{label}</span>
+  </li>
+)
+
 export default function MapLegend({ t }) {
   const [open, setOpen] = useState(false)
   const text = (k) => {
     const v = t?.(k)
     return v && v !== k ? v : DEFAULT_TEXT[k]
   }
-  const Row = ({ icon, label }) => (
-    <li className="legend-row">
-      <span className="legend-icon">{icon}</span>
-      <span>{label}</span>
-    </li>
-  )
 
   return (
     <>

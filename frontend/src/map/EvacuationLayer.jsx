@@ -13,7 +13,7 @@ const DEFAULT_TEXT = { 'evac.exit': 'EXIT', 'evac.your_exit': 'Your exit', 'evac
 
 const icon = (html) => L.divIcon({ className: 'pin', html, iconSize: [0, 0] })
 
-export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t }) {
+export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t, navigating = false }) {
   const map = useMap()
   const text = (k) => (t ? t(k) : DEFAULT_TEXT[k])
   const line = (path) => aroundFountains(path.length > 1 ? walkLine(path, zoneById) : null, zoneById)
@@ -30,7 +30,7 @@ export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t })
 
   // show your whole way out in the free part of the screen (again after a rotation)
   useEffect(() => {
-    if (!myLine) return
+    if (!myLine || navigating) return // while navigating the camera follows you
     const fit = (animate) => {
       const i = uiInsets(map.getContainer())
       const opts = {
@@ -48,7 +48,7 @@ export default function EvacuationLayer({ plan, meZone, zoneById, toLatLng, t })
     map.on('resize', onResize)
     return () => map.off('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, navigating])
 
   const incident = zoneById[plan.incident_zone]
   return (

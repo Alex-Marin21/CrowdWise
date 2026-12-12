@@ -88,7 +88,7 @@ export default function EvacuationBanner({ plan, meZone, onEnd }) {
       </div>
 
       {/* End simulation */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1100] flex justify-center px-3" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1100] flex justify-start px-3" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
 
         <button type="button" onClick={onEnd} className="pointer-events-auto flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-gray-700 shadow-lg transition active:scale-95">
 
