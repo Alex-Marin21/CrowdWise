@@ -1,37 +1,34 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useMap } from 'react-leaflet'
-import { headingAt, lineLength, pointAt } from './paths.js'
+import { headingAt, pointAt, shortAngle, startWalk, stepWalk } from './paths.js'
 
-// Walking camera, like Google Maps: "You" stay fixed on screen, the map tilts away
+// Flat version of the walking camera, used until the 3D map is ready or when the browser has no WebGL
+// (the 3D one is NavScene.jsx). Like Google Maps: "You" stay fixed on screen, the map tilts away
 // and turns so that the walking direction always points up.
 // Leaflet cannot rotate, so it keeps a fixed view and the whole map element is moved
 // with one CSS transform per frame (smooth: no Leaflet redraw while walking).
 const NAV_ZOOM = 1
 const TILT = 45 // degrees
-const WALK_SPEED = 24 // map px per second = walking x10, like the replay clock
 const ENTER_SECONDS = 0.9
-const TURN_SECONDS = 0.3 // how fast the camera catches up with a turn
 const LEAVE_MS = 450 // same as .nav-out in map.css
 
 const mix = (a, b, k) => a + (b - a) * k
-const shortAngle = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180
 
 /**
  * No GPS in the demo, so the walk along `line` is simulated.
  *  line       – [[x, y], ...] route on the map image (keep the same array during one navigation)
  *  following  – true: camera behind "You"; false: flat map the user can drag, "You" keep walking
  *  meMarker   – ref to the Leaflet marker of "You" (seen when not following)
+ *  walk       – ref with the progress of the walk, shared with NavScene
  *  puck       – ref to the on-screen "You" (seen when following)
  */
-export default function NavCamera({ line, following, toLatLng, meMarker, puck }) {
+export default function NavCamera({ line, following, toLatLng, meMarker, puck, walk }) {
   const map = useMap()
-  const walk = useRef({ line: null, walked: 0, heading: 0 })
 
   useEffect(() => {
-    if (walk.current.line !== line) walk.current = { line, walked: 0, heading: headingAt(line, 0) }
+    if (walk.current?.line !== line) walk.current = startWalk(line)
     const w = walk.current
     const el = map.getContainer()
-    const total = lineLength(line)
 
     // exact position on screen (latLngToContainerPoint rounds to whole pixels, which shakes)
     const onScreen = () =>
@@ -64,8 +61,7 @@ export default function NavCamera({ line, following, toLatLng, meMarker, puck })
       const dt = Math.min((now - last) / 1000, 0.1)
       last = now
       if (following) entered = Math.min(1, entered + dt / ENTER_SECONDS)
-      if (!following || entered === 1) w.walked = Math.min(total, w.walked + WALK_SPEED * dt)
-      w.heading += shortAngle(headingAt(line, w.walked) - w.heading) * (1 - Math.exp(-dt / TURN_SECONDS))
+      stepWalk(w, dt, !following || entered === 1)
       meMarker.current?.setLatLng(toLatLng(pointAt(line, w.walked)))
 
       if (following) {
@@ -100,7 +96,7 @@ export default function NavCamera({ line, following, toLatLng, meMarker, puck })
         el.style.transform = ''
       }, LEAVE_MS)
     }
-  }, [map, line, following, toLatLng, meMarker, puck])
+  }, [map, line, following, toLatLng, meMarker, puck, walk])
 
   // navigation closed: "You" go back to where the app thinks you are
   useEffect(() => {

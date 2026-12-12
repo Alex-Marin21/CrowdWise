@@ -98,12 +98,22 @@ function closestOnSegment(p, [a, b]) {
   return [a[0] + k * dx, a[1] + k * dy]
 }
 
+// Open squares: you can walk straight across them, up to this many px from the middle.
+const OPEN_SQUARES = { nibiru_square: 90 }
+
 // Route to a stand. If the stand is right next to the route line, step off there;
 // otherwise keep walking on the alleys from the last zone to the alley point
 // closest to the stand, and only then step off to the stand.
 export function endAtStand(line, stand, zoneById) {
   const [target, ...rest] = SIDE_PATHS[stand.id] ?? [[stand.x, stand.y]]
 
+    // 0) open squares (no alleys, you just walk across): straight from the middle of the square
+  const square = zoneById?.[stand.zone_id]
+  if (square && OPEN_SQUARES[stand.zone_id] && dist([square.x, square.y], target) <= OPEN_SQUARES[stand.zone_id]) {
+    const i = line.findIndex((p) => p[0] === square.x && p[1] === square.y)
+    if (i >= 0) return [...line.slice(0, i + 1), target, ...rest]
+  }
+  
   // 1) closest point on the route line itself
   let best = { dist: Infinity, i: 0, p: line[0] }
   for (let i = 1; i < line.length; i++) {
@@ -181,4 +191,17 @@ export function headingAt(line, walked) {
   const at = Math.min(walked, lineLength(line))
   const [a, b] = [pointAt(line, at - 6), pointAt(line, at + 18)]
   return (Math.atan2(b[0] - a[0], a[1] - b[1]) * 180) / Math.PI
+}
+
+export const shortAngle = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180
+
+const WALK_SPEED = 24 // map px per second = walking x10, like the replay clock
+const TURN_SECONDS = 0.3 // how fast the camera catches up with a turn
+
+export const startWalk = (line) => ({ line, walked: 0, heading: headingAt(line, 0) })
+
+// One frame of the simulated walk (no GPS in the demo). `moving` false = only finish turning.
+export function stepWalk(w, dt, moving) {
+  if (moving) w.walked = Math.min(lineLength(w.line), w.walked + WALK_SPEED * dt)
+  w.heading += shortAngle(headingAt(w.line, w.walked) - w.heading) * (1 - Math.exp(-dt / TURN_SECONDS))
 }

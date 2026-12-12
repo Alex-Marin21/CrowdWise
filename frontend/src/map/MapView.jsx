@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LocateFixed } from 'lucide-react'
 import L from 'leaflet'
 import { ImageOverlay, MapContainer, Marker, Polyline, SVGOverlay, useMap } from 'react-leaflet'
-import BaseMap, { CANVAS } from './BaseMap.jsx'
+import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
+import NavScene from './NavScene.jsx'
 import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
 import './map.css'
 
@@ -53,6 +54,18 @@ function CenterOnYou({ home, navigating }) {
   return null
 }
 
+// Route preview (before "Take me"): move the map so the whole route is visible.
+function FitPreview({ line }) {
+  const map = useMap()
+  const key = line ? JSON.stringify(line) : null
+  useEffect(() => {
+    if (!line || line.length < 2) return
+    map.flyToBounds(L.latLngBounds(line), { paddingTopLeft: [30, 150], paddingBottomRight: [30, 340], maxZoom: 0.75, duration: 0.6 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return null
+}
+
 // Tells MapView the current zoom; also hides small names when zoomed out.
 function ZoomWatcher({ onZoom }) {
   const map = useMap()
@@ -98,13 +111,20 @@ function ZoneGroups({ groups, zoneName }) {
       position={toLatLng([g.zone.x, g.zone.y - 40])}
       zIndexOffset={600}
       icon={pinIcon(
-        `<div class="stand-pin group"><span class="badge lvl-${g.level}">${g.min}</span>` +
+        `<div class="stand-pin group"><span class="badge lvl-${g.level}">${Number.isFinite(g.min) ? g.min : '•'}</span>` +
           `<span class="name">${zoneName(g.zone)} · ${g.count}</span></div>`,
       )}
       eventHandlers={{ click: () => map.flyTo(toLatLng([g.zone.x, g.zone.y + 60]), 0.75, { duration: 0.5 }) }}
     />
   ))
 }
+
+const DestinationPin = ({ name }) => (
+  <div className="stand-pin destination">
+    <span className="badge lvl-low">✓</span>
+    <span className="name">{name}</span>
+  </div>
+)
 
 // Default texts until Maria's i18n is plugged in through the `t` prop.
 const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center' }
@@ -114,10 +134,11 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  * Props (all data comes from src/api.js):
  *  zones, stands        – GET /api/zones, GET /api/stands
  *  state                – GET /api/state (colors = zones[].level, pins = queues[])
- *  category             – 'food' | 'nightlife' | 'coffee' | 'stages'
+ *  category             – 'all' | 'food' | 'nightlife' | 'coffee' | 'stages'
  *  meZone               – zone id where "You" is shown
  *  selectedStandId      – highlighted stand
  *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
+ *  preview              – true: only show the route (dashed, no camera); false: navigate it
  *  onZoneClick(id), onStandClick(id)
  *  t(key)               – optional translate function from the UI
  *                         (zones.<id>, status.you, nav.avoided_label, nav.recenter, map.destination)
@@ -133,11 +154,15 @@ export default function MapView({
   onZoneClick,
   onStandClick,
   t,
+  preview = false,
 }) {
   const [zoom, setZoom] = useState(START_ZOOM)
   const [following, setFollowing] = useState(true) // navigation camera behind "You"
   // draws the route far outside the screen too: the tilted camera sees more than the flat map
   const [renderer] = useState(() => L.svg({ padding: 3 }))
+  const [map, setMap] = useState(null)
+  const [scene, setScene] = useState('loading') // 3D map: loading | ready | failed (then navigation uses the flat map)
+  const walk = useRef(null) // progress of the simulated walk
   const meMarker = useRef(null)
   const puck = useRef(null)
   const dragStart = useRef(null)
@@ -151,14 +176,28 @@ export default function MapView({
 
   // stands of the active chip that have a queue estimate
   const selected = standById[selectedStandId]
+  const queueOf = Object.fromEntries((state?.queues ?? []).map((q) => [q.stand_id, q]))
   const pins =
     category === 'stages'
       ? []
-      : (state?.queues ?? [])
-          .filter((q) => q.category === category && standById[q.stand_id]?.x != null)
-          .map((q) => ({ ...q, stand: standById[q.stand_id] }))
+      : category === 'all'
+        ? // "All": every stand that has a place on the map; no queue estimate → grey "•"
+          stands
+            .filter((s) => s.x != null)
+            .map((s) =>
+              queueOf[s.id]
+                ? { ...queueOf[s.id], stand: s }
+                : { stand_id: s.id, zone_id: s.zone_id, wait_minutes: '•', queue_level: 'none', stand: s },
+            )
+        : (state?.queues ?? [])
+            .filter((q) => q.category === category && standById[q.stand_id]?.x != null)
+            .map((q) => ({ ...q, stand: standById[q.stand_id] }))
   const named = new Set(
-    [...pins].sort((a, b) => a.wait_minutes - b.wait_minutes).slice(0, NAMED_PINS).map((p) => p.stand_id),
+    pins
+      .filter((p) => typeof p.wait_minutes === 'number')
+      .sort((a, b) => a.wait_minutes - b.wait_minutes)
+      .slice(0, NAMED_PINS)
+      .map((p) => p.stand_id),
   )
 
   // a chosen stand with no queue estimate (shops, Lidl...) still needs its pin
@@ -170,9 +209,9 @@ export default function MapView({
   const grouped = zoom < GROUP_BELOW && !selected
   const groups = Object.values(
     pins.reduce((acc, p) => {
-      const g = (acc[p.zone_id] ??= { zone: zoneById[p.zone_id], min: Infinity, count: 0, level: 'low' })
+      const g = (acc[p.zone_id] ??= { zone: zoneById[p.zone_id], min: Infinity, count: 0, level: 'none' })
       g.count += 1
-      if (p.wait_minutes < g.min) {
+      if (typeof p.wait_minutes === 'number' && p.wait_minutes < g.min) {
         g.min = p.wait_minutes
         g.level = p.queue_level
       }
@@ -184,7 +223,8 @@ export default function MapView({
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
   const line = route?.path ? walkLine(route.path, zoneById) : null
   const points = line?.length && isDestination ? endAtStand(line, selected, zoneById) : line
-  const navKey = points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
+  const navKey = !preview && points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
+  const previewLine = preview && points?.length > 1 ? points.map(toLatLng) : null
   // The server always routes from the start zone, so keep the first line while you walk:
   // a new one (reloaded every 10 s) could pull "You" to another alley.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -192,11 +232,45 @@ export default function MapView({
   const routeLine = navLine?.map(toLatLng)
   useEffect(() => setFollowing(true), [navKey])
 
+  const use3d = scene === 'ready'
+  const heat = useMemo(
+    () =>
+      zoneStates
+        .map((zs) => ({ zs, z: zoneById[zs.id] }))
+        .filter(({ zs, z }) => z && z.type !== 'outside' && GRADIENTS[zs.level][1] > 0)
+        .map(({ zs, z }) => ({ x: z.x, y: z.y, radius: heatRadius(z, zs.density), color: GRADIENTS[zs.level][0], alpha: GRADIENTS[zs.level][1] })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, zoneById],
+  )
+  // names and pins over the 3D map: zones, what the route avoids and the destination (always visible)
+  const labels = zones
+    .filter((z) => z.type !== 'outside')
+    .map((z) => {
+      const avoided = route?.avoided?.includes(z.id)
+      const goal = route?.to === z.id && !isDestination
+      return {
+        id: z.id,
+        x: z.x,
+        y: z.y,
+        always: avoided || goal,
+        node: goal ? (
+          <DestinationPin name={`${zoneName(z)} · ${text('map.destination')}`} />
+        ) : (
+          <div className={`zone-label ${avoided ? 'avoided' : 'stage'}`}>{avoided ? `⚠ ${text('nav.avoided_label')}` : zoneName(z)}</div>
+        ),
+      }
+    })
+  if (isDestination && navLine) {
+    const [x, y] = navLine.at(-1)
+    labels.push({ id: selected.id, x, y, always: true, node: <DestinationPin name={`${selected.name} · ${text('map.destination')}`} /> })
+  }
+
   const start = me ? [me.x, me.y + 110] : FESTIVAL_CENTER
 
   return (
     <div className="map-view absolute inset-0 overflow-hidden">
       <MapContainer
+        ref={setMap}
         crs={L.CRS.Simple}
         center={toLatLng(start)}
         zoom={START_ZOOM}
@@ -269,6 +343,14 @@ export default function MapView({
           </>
         )}
 
+        {/* route preview: thinner, dashed, no camera — navigation starts with "Take me" */}
+        {previewLine && (
+          <>
+            <Polyline positions={previewLine} pathOptions={{ color: '#fff', weight: 10, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={previewLine} pathOptions={{ color: ROUTE_COLOR, weight: 5, opacity: 0.85, dashArray: '10 9', lineCap: 'round', lineJoin: 'round' }} />
+          </>
+        )}
+
         {grouped ? (
           <ZoneGroups groups={groups} zoneName={zoneName} />
         ) : (
@@ -312,13 +394,42 @@ export default function MapView({
           />
         )}
 
-        {navLine && <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} />}
+        {navLine && !use3d && (
+          <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} walk={walk} />
+        )}
         <CenterOnYou home={me} navigating={!!navLine} />
+        <FitPreview line={previewLine} />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
+        {/* letters (A, B, J...) are drawn on the map: an invisible tap area opens their zone */}
+        {LETTER_SPOTS.map(({ zone, at }) => (
+          <Marker
+            key={`hit-${zone}-${at}`}
+            position={toLatLng(at)}
+            icon={pinIcon('<div class="letter-hit" role="button"></div>')}
+            eventHandlers={{ click: () => onZoneClick?.(zone) }}
+          />
+        ))}
       </MapContainer>
 
-      {navLine && following && (
+      {map && scene !== 'failed' && (
+        <NavScene
+          map={map}
+          mapHeight={H}
+          line={use3d ? navLine : null}
+          following={following}
+          heat={heat}
+          labels={labels}
+          routeColor={ROUTE_COLOR}
+          walk={walk}
+          youLabel={text('status.you')}
+          onReady={() => setScene('ready')}
+          onFail={() => setScene('failed')}
+          onGrab={() => setFollowing(false)}
+        />
+      )}
+
+      {navLine && following && !use3d && (
         <>
           {/* dragging or scrolling lets go of the camera, like Google Maps */}
           <div
