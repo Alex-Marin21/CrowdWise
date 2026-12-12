@@ -25,7 +25,8 @@ export default function App() {
   const [category, setCategory] = useState('food')
   const [showIntro, setShowIntro] = useState(true)
   const [alertsOpen, setAlertsOpen] = useState(false)
-  // panel: home | stand {id} | zone {id} | pick-food | pick-stage | nav {to, standId, saved}
+
+  // panel: home | stand {id} | zone {id} | pick-food {category} | pick-stage | nav {to, standId, saved}
   const [panel, setPanel] = useState({ type: 'home' })
 
   const { state, offline } = useCrowdState(minutesAhead)
@@ -40,13 +41,21 @@ export default function App() {
   const queueById = useMemo(() => Object.fromEntries((state?.queues ?? []).map((q) => [q.stand_id, q])), [state])
   const zoneStateById = useMemo(() => Object.fromEntries((state?.zones ?? []).map((z) => [z.id, z])), [state])
 
-  // ---- candidates for "faster nearby" and "eat with no queue" -------------
+  // ---- candidates for faster nearby food and drinks -----------------------
   const selected = panel.type === 'stand' ? standById[panel.id] : null
-  const pickCategory = panel.type === 'pick-food' ? 'food' : selected?.category
+  const pickCategory = panel.type === 'pick-food' ? panel.category : selected?.category
+
   const candidates = (state?.queues ?? [])
-    .filter((q) => q.category === pickCategory && standById[q.stand_id] && q.stand_id !== selected?.id)
+    .filter((q) => {
+      const matchesCategory = pickCategory === 'drinks'
+        ? ['nightlife', 'coffee'].includes(q.category)
+        : q.category === pickCategory
+
+      return matchesCategory && standById[q.stand_id] && q.stand_id !== selected?.id
+    })
     .sort((a, b) => a.wait_minutes - b.wait_minutes)
     .slice(0, 12)
+
   const stageZones = zones.filter((z) => z.type === 'stage')
 
   const walkZoneIds =
@@ -57,20 +66,25 @@ export default function App() {
         : panel.type === 'pick-stage'
           ? stageZones.map((z) => z.id)
           : []
+
   const walks = useWalkTimes(ME_ZONE, walkZoneIds, minutesAhead)
 
   const withTotal = (q) => {
     const walk = walks[q.zone_id]
     return { stand: standById[q.stand_id], queue: q, walk, total: walk != null ? walk + q.wait_minutes : null }
   }
+
   const ranked = candidates.map(withTotal).filter((c) => c.total != null).sort((a, b) => a.total - b.total)
 
   let selectedItem = null
   let alternatives = []
+
   if (selected) {
     const q = queueById[selected.id]
     const walk = walks[selected.zone_id]
+
     selectedItem = { stand: selected, queue: q, walk, total: walk != null ? walk + (q?.wait_minutes ?? 0) : null }
+
     if (selectedItem.total != null) {
       alternatives = ranked
         .map((c) => ({ ...c, save: selectedItem.total - c.total }))
@@ -82,21 +96,26 @@ export default function App() {
   // ---- navigation ---------------------------------------------------------
   const navStand = panel.type === 'nav' && panel.standId ? standById[panel.standId] : null
   const route = useRoute(ME_ZONE, panel.type === 'nav' ? panel.to : null, minutesAhead)
+
   const shownRoute =
     route && navStand ? { ...route, points: [...route.points, [navStand.x, navStand.y]] } : route
 
   const openStand = (id) => {
     const s = standById[id]
     if (!s) return
+
     setCategory(s.category)
     setAlertsOpen(false)
     setPanel({ type: 'stand', id })
   }
+
   const goToStand = (id, saved) => setPanel({ type: 'nav', to: standById[id].zone_id, standId: id, saved })
+
   const openZone = (id) => {
     setAlertsOpen(false)
     setPanel({ type: 'zone', id })
   }
+
   const home = () => setPanel({ type: 'home' })
   const navigating = panel.type === 'nav'
 
@@ -140,10 +159,9 @@ export default function App() {
       {panel.type === 'home' && (
         <HomeSheet
           state={state}
-          standById={standById}
           minutesAhead={minutesAhead}
           onMinutes={setMinutesAhead}
-          onEat={() => setPanel({ type: 'pick-food' })}
+          onEat={(kind) => setPanel({ type: 'pick-food', category: kind })}
           onStage={() => {
             setCategory('stages')
             setPanel({ type: 'pick-stage' })
@@ -165,7 +183,7 @@ export default function App() {
 
       {panel.type === 'pick-food' && (
         <PickSheet
-          title={t('pick.food_title')}
+          title={t(panel.category === 'drinks' ? 'pick.drinks_title' : 'pick.food_title')}
           loading={candidates.length > 0 && ranked.length === 0}
           items={ranked.slice(0, 6).map((c) => ({
             key: c.stand.id,
