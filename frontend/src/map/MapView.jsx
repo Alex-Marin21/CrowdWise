@@ -13,6 +13,7 @@ import { standCodes } from './standCodes.js'
 import { SIDE_PATHS, aroundFountains, endAtStand, walkLine } from './paths.js'
 import { freeCenter, uiInsets } from './layout.js'
 import './map.css'
+import { Navigation, X } from 'lucide-react'
 
 // Official map image is 1920 x 1008 px (contract section 4)
 const W = 1920
@@ -359,8 +360,8 @@ export default function MapView({
         {/* background: our drawn map, or the official image (washed out, see .base-map in map.css) */}
         {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
 
-        {/* crowd heat: one soft blob per zone, colored by the server's level */}
-        <SVGOverlay bounds={bounds} interactive attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
+        {/* crowd heat: one soft blob per zone, colored by the server's level (decoration only: taps go through) */}
+        <SVGOverlay bounds={bounds} attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
           <defs>
             {Object.entries(GRADIENTS).map(([lvl, [color, alpha]]) => (
               <radialGradient key={lvl} id={`heat-${lvl}`}>
@@ -380,8 +381,7 @@ export default function MapView({
                 cy={z.y}
                 r={heatRadius(z, zs.density)}
                 fill={`url(#heat-${zs.level})`}
-                style={{ cursor: 'pointer', transition: 'r .6s' }}
-                onClick={() => onZoneClick?.(zs.id)}
+                style={{ transition: 'r .6s', pointerEvents: 'none' }}
               />
             )
           })}
@@ -488,15 +488,18 @@ export default function MapView({
 
       {raining && <Rain paused={!!navLine && use3d} />}
 
-      {/* evacuation: navigate to your exit like "Take me there" (3D when it is loaded, else the tilted flat map) */}
+      {/* Evacuation navigation */}
       {evacPoints && !navLine && (
         <button className="evac-go" onClick={() => setEvacNav(true)}>
-          🚪 {text('evac.take_me')}
+          <Navigation size={18} />
+          <span>{text('evac.take_me')}</span>
         </button>
       )}
+
       {evacNavOn && (
         <button className="evac-go stop" onClick={() => setEvacNav(false)}>
-          ✕ {text('evac.stop')}
+          <X size={18} />
+          <span>{text('evac.stop')}</span>
         </button>
       )}
 
