@@ -6,7 +6,8 @@ import BaseMap, { CANVAS, LETTER_SPOTS } from './BaseMap.jsx'
 import NavCamera from './NavCamera.jsx'
 import NavScene from './NavScene.jsx'
 import Rain from './Rain.jsx'
-import { SIDE_PATHS, endAtStand, walkLine } from './paths.js'
+import { SIDE_PATHS, aroundFountains, endAtStand, walkLine } from './paths.js'
+import { freeCenter, uiInsets } from './layout.js'
 import './map.css'
 
 // Official map image is 1920 x 1008 px (contract section 4)
@@ -44,27 +45,62 @@ function pinIcon(html) {
 }
 
 // Not navigating → center on "You". While navigating, NavCamera moves the map.
-function CenterOnYou({ home, navigating }) {
+// Not navigating → put "You" in the middle of the free part of the screen
+// (above the sheet in portrait, right of the panel in landscape). Again after a rotation.
+function CenterOnYou({ home, navigating, previewing }) {
   const map = useMap()
   useEffect(() => {
     if (navigating) return
-    // shift the center down so "You" sits above the bottom sheet
-    const [x, y] = home ? [home.x, home.y] : FESTIVAL_CENTER
-    map.flyTo(toLatLng([x, y + 110]), START_ZOOM, { duration: 0.6 })
+    const center = (animate) => {
+      const el = map.getContainer()
+      const [x, y] = home ? [home.x, home.y] : FESTIVAL_CENTER
+      const zoom = animate ? START_ZOOM : map.getZoom()
+      const free = freeCenter(el)
+      const offset = L.point(el.clientWidth / 2 - free.x, el.clientHeight / 2 - free.y)
+      const target = map.unproject(map.project(toLatLng([x, y]), zoom).add(offset), zoom)
+      if (animate) map.flyTo(target, zoom, { duration: 0.6 })
+      else map.setView(target, zoom, { animate: false })
+    }
+    center(true)
+    // rotation / window resize: re-center (unless a route preview is on screen: it re-fits itself)
+    const onResize = () => !previewing.current && center(false)
+    map.on('resize', onResize)
+    return () => map.off('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigating])
   return null
 }
 
-// Route preview (before "Take me"): move the map so the whole route is visible.
+// Route preview (before "Take me"): move the map so the whole route is visible
+// in the free part of the screen. Again when the screen size changes (rotation).
 function FitPreview({ line }) {
   const map = useMap()
   const key = line ? JSON.stringify(line) : null
   useEffect(() => {
     if (!line || line.length < 2) return
-    map.flyToBounds(L.latLngBounds(line), { paddingTopLeft: [30, 150], paddingBottomRight: [30, 340], maxZoom: 0.75, duration: 0.6 })
+    const fit = (animate) => {
+      const i = uiInsets()
+      const opts = { paddingTopLeft: [i.left, i.top], paddingBottomRight: [i.right, i.bottom], maxZoom: 0.75 }
+      if (animate) map.flyToBounds(L.latLngBounds(line), { ...opts, duration: 0.6 })
+      else map.fitBounds(L.latLngBounds(line), { ...opts, animate: false })
+    }
+    fit(true)
+    const onResize = () => fit(false)
+    map.on('resize', onResize)
+    return () => map.off('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  return null
+}
+
+// Landscape: opening a panel makes the map narrower without a window resize, which Leaflet cannot see.
+function SizeWatcher() {
+  const map = useMap()
+  useEffect(() => {
+    const watch = new ResizeObserver(() => map.invalidateSize({ pan: false }))
+    watch.observe(map.getContainer())
+    return () => watch.disconnect()
+  }, [map])
   return null
 }
 
@@ -226,9 +262,11 @@ export default function MapView({
   // route to a stand: end the line at the stand itself
   const isDestination = !!(route && selected && selected.zone_id === route.to && selected.x != null)
   const line = route?.path ? walkLine(route.path, zoneById) : null
-  const points = line?.length && isDestination ? endAtStand(line, selected, zoneById) : line
+  const points = aroundFountains(line?.length && isDestination ? endAtStand(line, selected, zoneById) : line, zoneById)
   const navKey = !preview && points?.length > 1 ? `${route.to}|${selectedStandId ?? ''}` : null
   const previewLine = preview && points?.length > 1 ? points.map(toLatLng) : null
+  const previewing = useRef(false)
+  previewing.current = !!previewLine
   // The server always routes from the start zone, so keep the first line while you walk:
   // a new one (reloaded every 10 s) could pull "You" to another alley.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -401,8 +439,9 @@ export default function MapView({
         {navLine && !use3d && (
           <NavCamera line={navLine} following={following} toLatLng={toLatLng} meMarker={meMarker} puck={puck} walk={walk} />
         )}
-        <CenterOnYou home={me} navigating={!!navLine} />
+        <CenterOnYou home={me} navigating={!!navLine} previewing={previewing} />
         <FitPreview line={previewLine} />
+        <SizeWatcher />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
         {/* letters (A, B, J...) are drawn on the map: an invisible tap area opens their zone */}

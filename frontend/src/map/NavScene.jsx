@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { walkerY } from './layout.js'
 import { pointAt, startWalk, stepWalk } from './paths.js'
 
 // The 3D map seen while navigating. "Take me there": the flat map fades into the same view in 3D,
@@ -57,7 +58,7 @@ export default function NavScene({ map, mapHeight, line, following, heat, labels
       const { line: l, walked, heading } = walk.current
       const { h } = scene.size
       // "You" stay between the top banner and the bottom sheet, like in NavCamera
-      return { ...BEHIND, at: pointAt(l, walked), turn: heading, shift: Math.max(h - 350, h * 0.42) - h / 2 }
+      return { ...BEHIND, at: pointAt(l, walked), turn: heading, shift: walkerY(h) - h / 2 }
     }
 
     // off -> in (flies from the flat map) -> follow <-> free (user looks around) -> out -> off
