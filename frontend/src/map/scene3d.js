@@ -101,7 +101,12 @@ export async function createScene(canvas, modelUrl, light = false) {
 
   const painted = new Set() // materials that get darker when wet
   try {
-    const { scene: model } = await new GLTFLoader().loadAsync(modelUrl)
+    const { scene: model } = modelUrl.endsWith('.js')
+      ? await import(/* @vite-ignore */ new URL(modelUrl, document.baseURI).href).then(({ default: b64 }) => {
+          const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+          return new GLTFLoader().parseAsync(bin.buffer, '')
+        })
+      : await new GLTFLoader().loadAsync(modelUrl)
     model.traverse((o) => {
       if (!o.isMesh) return
       o.castShadow = o.receiveShadow = true

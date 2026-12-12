@@ -4,7 +4,7 @@ import { pointAt, startWalk, stepWalk } from './paths.js'
 
 // The 3D map seen while navigating. "Take me there": the flat map fades into the same view in 3D,
 // then the camera comes down behind "You" and turns with you. "Stop": it goes back up to the flat map.
-const MODEL_URL = '/nibiru_map.glb'
+const MODEL_URL = import.meta.env.BASE_URL + 'nibiru_map.glb.js'
 const BEHIND = { distance: 27, tilt: 61 } // 10 map px = 1 unit; degrees from straight down
 const FLY_SECONDS = 1.6
 const FADE_SECONDS = 0.35

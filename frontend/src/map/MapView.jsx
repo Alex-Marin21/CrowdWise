@@ -357,7 +357,7 @@ export default function MapView({
         className="absolute inset-0"
       >
         {/* background: our drawn map, or the official image (washed out, see .base-map in map.css) */}
-        {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
+        {USE_OFFICIAL_MAP ? <ImageOverlay url={import.meta.env.BASE_URL + "harta.jpg"} bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
 
         {/* crowd heat: one soft blob per zone, colored by the server's level */}
         <SVGOverlay bounds={bounds} interactive attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
