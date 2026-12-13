@@ -36,7 +36,7 @@ export function ZonePanel({ zone, data, standName, onClose }) {
 }
 
 // ---------------------------------------------------------------- AI decisions: how the answer was found
-export function DecisionDetail({ decision, data, zones, standName, applied, onApply, onClose }) {
+export function DecisionDetail({ decision, data, zones, standName, applied, onApply, onClose, onProgress, onSimulate }) {
   const text = useText()
   const { t, zone: name, number, percent } = text
   const { report, timeline } = data
@@ -47,7 +47,7 @@ export function DecisionDetail({ decision, data, zones, standName, applied, onAp
   return (
     <section className="panel side detail">
       <header><h2>{d.title}</h2><Severity level={decision.severity} /></header>
-      <Plan decision={decision} time={report.time} standName={standName} applied={applied} onApply={onApply} onClose={onClose} />
+      <Plan decision={decision} time={report.time} standName={standName} applied={applied} onApply={onApply} onClose={onClose} onProgress={onProgress} onSimulate={onSimulate} />
       <h3>{t('cc.detail.how')}</h3>
       <p className="muted">{t(`cc.detail.how_${decision.kind}`, { n: number(decision.tested), staff: number(report.assumptions.staff_per), app: percent(decision.app_share ?? 0) })}</p>
       {decision.kind === 'prepare' && (

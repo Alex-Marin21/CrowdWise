@@ -33,12 +33,15 @@ export function plusMinutes(iso, minutes) {
 }
 
 // The sentences of a decision. The server sends only ids and numbers (backend/command.py).
+// check = the last step, done by the app at the check time; staffStep = the step where the crew is counted.
 export function describe(d, { t, zone, number, percent }, time, standName) {
   const check = t('cc.step.check', { time: clock(plusMinutes(time, 15)) })
   if (d.kind === 'prepare') {
     const full = d.density_now >= 0.8
     const at = (min) => clock(plusMinutes(time, min))
+    const staffStep = d.staff > 0 && d.main_accesses.length > 0 && t('cc.step.staff', { n: number(d.staff), zones: d.main_accesses.map(zone).join(t('cc.and')) })
     return {
+      check, staffStep,
       title: t(full ? 'cc.d.full' : 'cc.d.filling', { zone: zone(d.zone_id) }),
       why: [
         d.peak_in ? t('cc.d.full_why', { now: percent(d.density_now), peak: percent(d.density_peak), min: d.peak_in }) : t('cc.d.full_now', { now: percent(d.density_now) }),
@@ -46,7 +49,7 @@ export function describe(d, { t, zone, number, percent }, time, standName) {
       ].filter(Boolean).join(' '),
       steps: [
         d.at_80 > 0 && t('cc.step.full_at', { time: at(d.at_80) }),
-        d.staff > 0 && d.main_accesses.length > 0 && t('cc.step.staff', { n: number(d.staff), zones: d.main_accesses.map(zone).join(t('cc.and')) }),
+        staffStep,
         d.controlled_access_in === 0 && t('cc.step.access_now'),
         d.controlled_access_in > 0 && t('cc.step.access', { time: at(d.controlled_access_in) }),
         check,
@@ -72,6 +75,7 @@ export function describe(d, { t, zone, number, percent }, time, standName) {
   if (d.kind === 'rain') {
     const g = d.growth[0]
     return {
+      check,
       title: t('cc.d.rain', { time: clock(d.start) }),
       why: t('cc.d.rain_why', { zone: zone(g.zone_id), peak: percent(g.density_rain), dry: percent(g.density_dry) }),
       steps: [
@@ -95,4 +99,11 @@ export function describe(d, { t, zone, number, percent }, time, standName) {
     effect: { label: t('cc.effect.red'), before: t('cc.min', { n: d.red_before }), after: t('cc.min', { n: d.red_after }), from: d.red_before, to: d.red_after, max: d.red_before * 1.25 },
     names: [t('cc.effect.program'), t('cc.effect.new_time')],
   }
+}
+
+// The steps the organizer ticks, and how many are done. plan = { done: [step numbers], sent: crew already there }
+export function progress(d, decision, plan) {
+  const steps = d.steps.filter((s) => s !== d.check)
+  const isDone = (i) => (steps[i] === d.staffStep ? (plan?.sent ?? 0) >= decision.staff : Boolean(plan?.done?.includes(i)))
+  return { steps, isDone, done: steps.filter((_, i) => isDone(i)).length }
 }

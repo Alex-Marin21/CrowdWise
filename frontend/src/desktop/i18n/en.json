@@ -184,5 +184,17 @@
   "cc.f.extra": "More people: the larger of peak − now and peak − 80% of capacity",
   "cc.detail.accesses": "The accesses, from the park graph",
   "cc.detail.access_main": "extra crew",
-  "cc.detail.people_now": "People now"
+  "cc.detail.people_now": "People now",
+  "cc.ready.some": "Ready: {done} of {all} steps",
+  "cc.ready.all": "Everything is ready: {done} of {all} steps",
+  "cc.ready.badge": "Ready",
+  "cc.ready.sent": "Crew sent",
+  "cc.ready.of": "of {n}",
+  "cc.verify.start": "At the start, {time}",
+  "cc.verify.predicted": "Predicted, {time}",
+  "cc.verify.actual": "In the data, {time}",
+  "cc.verify.off": "The prediction was off by {n} percentage points.",
+  "cc.verify.exact": "The prediction was exactly right.",
+  "cc.verify.note": "The data is a replay, so the plan does not change the crowd.",
+  "cc.see_simulator": "See in the simulator"
 }
