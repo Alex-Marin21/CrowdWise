@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Compass, Minus, Plus, RotateCcw } from 'lucide-react'
 import { walkLine } from '../../map/paths.js'
 import { useText } from '../text.js'
-import { createNightPicture } from './nightPicture.js'
-import { createNightScene } from './nightScene.js'
+import { createParkPicture } from './parkPicture.js'
+import { createParkScene } from './parkScene.js'
 import { HOME, NORTH_UP } from './space.js'
 import spots from './spots.json'
 
@@ -43,13 +43,13 @@ export default function CrowdMap({ hidden, zones, states, flows, focus, selected
     const start = async () => {
       let v
       try {
-        v = await createNightScene(canvas, zones, spots)
+        v = await createParkScene(canvas, zones, spots)
       } catch (e) {
         if (!alive) return
         console.warn('3D map not available, using the picture:', e.message)
         try {
           // a canvas that failed as WebGL can still be used for 2D
-          v = await createNightPicture(canvas, zones, spots)
+          v = await createParkPicture(canvas, zones, spots)
         } catch {
           if (alive) setReady('failed')
           return
@@ -149,7 +149,7 @@ export default function CrowdMap({ hidden, zones, states, flows, focus, selected
           ))}
         </div>
       )}
-      {caption && <p className="stage-caption">{caption}</p>}
+      {caption && <p className="stage-caption" data-over>{caption}</p>}
 
       {ready === '3d' && (
         <div className="stage-tools" data-over>

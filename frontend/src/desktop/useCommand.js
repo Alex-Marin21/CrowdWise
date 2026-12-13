@@ -50,23 +50,3 @@ export function useEvacuationAt(zone, reload) {
   const [plan] = usePoll(() => (zone ? get('/api/evacuation', { incident_zone: zone }) : Promise.resolve(null)), 10, `${zone}|${reload}`)
   return zone && plan?.incident_zone === zone ? plan : null
 }
-
-const levelOf = (d) => (d >= 0.8 ? 'high' : d >= 0.5 ? 'medium' : 'low')
-
-// The predicted zones after the people moved by these decisions. A simulation: the replay does not react.
-export function withMoves(states, decisions, zones) {
-  const moves = decisions.flatMap((d) => d.moves ?? [])
-  if (!states || !moves.length) return states
-  const result = { ...states }
-  const capacity = Object.fromEntries(zones.map((z) => [z.id, z.capacity]))
-  const add = (id, n) => {
-    const count = Math.max(0, result[id].count + n)
-    const density = count / capacity[id]
-    result[id] = { ...result[id], count, density, level: levelOf(density) }
-  }
-  for (const m of moves) {
-    add(m.from, -m.people)
-    add(m.to, m.people)
-  }
-  return result
-}

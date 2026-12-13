@@ -35,8 +35,9 @@ export function plusMinutes(iso, minutes) {
 // The sentences of a decision. The server sends only ids and numbers (backend/command.py).
 export function describe(d, { t, zone, number, percent }, time, standName) {
   const check = t('cc.step.check', { time: clock(plusMinutes(time, 15)) })
-  if (d.kind === 'redirect') {
+  if (d.kind === 'prepare') {
     const full = d.density_now >= 0.8
+    const at = (min) => clock(plusMinutes(time, min))
     return {
       title: t(full ? 'cc.d.full' : 'cc.d.filling', { zone: zone(d.zone_id) }),
       why: [
@@ -44,12 +45,14 @@ export function describe(d, { t, zone, number, percent }, time, standName) {
         d.event && t('cc.d.event', { name: d.event.name, from: clock(d.event.start), to: clock(d.event.end) }),
       ].filter(Boolean).join(' '),
       steps: [
-        d.hold_from.length && t('cc.step.hold', { zones: d.hold_from.map(zone).join(t('cc.and')) }),
-        ...d.moves.map((m) => t('cc.step.move', { n: number(m.people), zone: zone(m.to), min: m.walk_minutes })),
-        !d.moves.length && t('cc.step.no_room'),
+        d.at_80 > 0 && t('cc.step.full_at', { time: at(d.at_80) }),
+        d.staff > 0 && d.main_accesses.length > 0 && t('cc.step.staff', { n: number(d.staff), zones: d.main_accesses.map(zone).join(t('cc.and')) }),
+        d.controlled_access_in === 0 && t('cc.step.access_now'),
+        d.controlled_access_in > 0 && t('cc.step.access', { time: at(d.controlled_access_in) }),
         check,
       ].filter(Boolean),
-      effect: { label: zone(d.zone_id), before: percent(d.density_peak), after: percent(d.density_after), from: d.density_peak, to: d.density_after, max: 1.25, limit: 0.8 },
+      effect: { label: zone(d.zone_id), before: percent(d.density_now), after: percent(d.density_peak), from: d.density_now, to: d.density_peak, max: 1.25, limit: 0.8 },
+      names: [t('cc.effect.now'), d.peak_in ? t('cc.effect.in', { min: d.peak_in }) : t('cc.effect.peak_now')],
     }
   }
   if (d.kind === 'queues') {
@@ -58,11 +61,12 @@ export function describe(d, { t, zone, number, percent }, time, standName) {
       title: t('cc.d.queues'),
       why: t('cc.d.queues_why', { longest: d.longest_before, avg: number(d.minutes_before, 1) }),
       steps: [
-        t('cc.step.queues', { n: d.people }),
-        ...d.tips.slice(0, 2).map((x) => t('cc.step.tip', { n: x.people, from: standName(x.from_stand_id), to: standName(x.stand_id) })),
+        t('cc.step.queues'),
+        ...d.tips.slice(0, 2).map((x) => t('cc.step.tip', { from: standName(x.from_stand_id), to: standName(x.stand_id) })),
         t('cc.step.not_same', { min: number(d.minutes_same_tip, 1) }),
       ],
       effect: { label: t('cc.effect.queue'), before: min(d.minutes_before), after: min(d.minutes_after), from: d.minutes_before, to: d.minutes_after, max: Math.max(d.minutes_before * 1.25, 1) },
+      names: [t('cc.effect.queue_now'), t('cc.effect.queue_app')],
     }
   }
   if (d.kind === 'rain') {
@@ -75,7 +79,8 @@ export function describe(d, { t, zone, number, percent }, time, standName) {
         t('cc.step.announce_rain', { time: clock(d.start) }),
         check,
       ],
-      effect: { label: zone(g.zone_id), before: percent(g.density_dry), after: percent(g.density_rain), from: g.density_dry, to: g.density_rain, max: 1.25, limit: 0.8, forecast: true },
+      effect: { label: zone(g.zone_id), before: percent(g.density_dry), after: percent(g.density_rain), from: g.density_dry, to: g.density_rain, max: 1.25, limit: 0.8 },
+      names: [t('cc.effect.dry'), t('cc.effect.rain')],
     }
   }
   const { show } = d
@@ -88,5 +93,6 @@ export function describe(d, { t, zone, number, percent }, time, standName) {
       t('cc.step.show_announce'),
     ],
     effect: { label: t('cc.effect.red'), before: t('cc.min', { n: d.red_before }), after: t('cc.min', { n: d.red_after }), from: d.red_before, to: d.red_after, max: d.red_before * 1.25 },
+    names: [t('cc.effect.program'), t('cc.effect.new_time')],
   }
 }
