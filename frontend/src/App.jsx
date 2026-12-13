@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getBalance, getStands, getZones } from './api.js'
+import { getBalance, getDemo, setDemo, getStands, getZones } from './api.js'
 import { useCrowdState } from './hooks/useCrowdState.js'
 import { useRoute } from './hooks/useRoute.js'
 import { useEvacuation } from './hooks/useEvacuation.js'
@@ -9,6 +9,7 @@ import { useI18n } from './i18n/I18nContext.jsx'
 import MapView from './map/MapView.jsx'
 import BalanceSheet from './ui/BalanceSheet.jsx'
 import AlertsSheet from './ui/AlertsSheet.jsx'
+import DemoPanel from './ui/DemoPanel.jsx'
 import EvacuationBanner from './ui/EvacuationBanner.jsx'
 import HomeSheet from './ui/HomeSheet.jsx'
 import IntroScreen from './ui/IntroScreen.jsx'
@@ -41,11 +42,12 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(true)
   const [alertsOpen, setAlertsOpen] = useState(false)
 
-  // panel: home | stand | zone | pick-food | pick-stage | nav | evacuation | organizer | balance | whatif
+  // panel: home | stand | zone | pick-food | pick-stage | nav | evacuation | organizer | balance | whatif | demo
   const [panel, setPanel] = useState({ type: 'home' })
 
-  const { state, offline } = useCrowdState(minutesAhead)
-  const { state: nowState } = useCrowdState(0)
+  const [demoChanges, setDemoChanges] = useState(0)
+  const { state, offline } = useCrowdState(minutesAhead, demoChanges)
+  const { state: nowState } = useCrowdState(0, demoChanges)
 
   // Evacuation mode always uses the current crowd state.
   const evacuating = panel.type === 'evacuation'
@@ -161,6 +163,29 @@ export default function App() {
       .catch(() => {})
   }
 
+  // Hidden panel for the presenter: Shift+D, or hold the Organizer button
+  const openDemoPanel = () => {
+    setShowIntro(false)
+    setAlertsOpen(false)
+    setPanel({ type: 'demo' })
+  }
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.shiftKey && e.code === 'KeyD' && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.tagName !== 'INPUT') openDemoPanel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Other time or rain: back to the plain map, with fresh data
+  const changeDemo = (next) => {
+    setDemo(next)
+    setDemoChanges((n) => n + 1)
+    setMinutesAhead(0)
+    setPanel({ type: 'home', collapsed: true })
+  }
+
   // Simulate an evacuation triggered by the organizers.
   const startEvacuationDemo = () => {
     setShowIntro(false)
@@ -222,6 +247,7 @@ export default function App() {
             alertCount={nowState?.alerts?.length ?? 0}
             onBell={() => setAlertsOpen(true)}
             offline={offline} minutesAhead={minutesAhead}
+            onHoldOrganizer={openDemoPanel}
             onOrganizer={() => {
               setAlertsOpen(false)
               setPanel({ type: 'organizer' })
@@ -244,6 +270,16 @@ export default function App() {
             setPanel({ type: 'pick-stage' })
           }}
           onAlerts={() => setAlertsOpen(true)}
+        />
+      )}
+
+      {/* Hidden panel for the presenter */}
+      {panel.type === 'demo' && (
+        <DemoPanel
+          time={nowState?.time} raining={nowState?.raining}
+          demo={getDemo()} onChange={changeDemo}
+          onIncident={startEvacuationDemo}
+          onClose={() => setPanel({ type: 'home', collapsed: true })}
         />
       )}
 

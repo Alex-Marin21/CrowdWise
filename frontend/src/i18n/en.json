@@ -155,5 +155,22 @@
   "whatif.gate_note": "Everyone would use {gate}.",
   "whatif.note": "Simulation. After a moved show, the next ones on the same stage wait until it ends.",
   "whatif.everyone": "· everyone leaves here",
-  "whatif.sim": "Simulation."
+  "whatif.sim": "Simulation.",
+  "demo.title": "Demo panel",
+  "demo.now": "It is {time} in the app",
+  "demo.raining": "raining",
+  "demo.jump": "Jump to",
+  "demo.go": "Jump",
+  "demo.at_2205": "before Ozuna",
+  "demo.at_2320": "before DJ Snake",
+  "demo.at_0030": "long queues",
+  "demo.at_0240": "people leave",
+  "demo.rain": "Rain",
+  "demo.rain_auto": "Automatic",
+  "demo.rain_now": "Rain now",
+  "demo.rain_off": "No rain",
+  "demo.incident": "Start the incident",
+  "demo.reset": "Back to normal",
+  "demo.note": "Changes only this device. Rain started here lasts 4 minutes.",
+  "demo.mock": "No server: the time and the rain cannot change."
 }

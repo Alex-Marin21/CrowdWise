@@ -75,7 +75,7 @@ def test_clock_loops_at_closing_time(monkeypatch):
     assert clock.window == 7 * 3600
     clock.started = 0  # a real start time makes the float math below off by a fraction of a second
     for real_seconds, expected in [(6, "21:01:00"), (2519, "03:59:50"), (2520, "21:00:00")]:
-        monkeypatch.setattr(replay.time, "monotonic", lambda: clock.started + real_seconds)
+        monkeypatch.setattr(replay.time, "time", lambda: clock.started + real_seconds)
         assert clock.now().strftime("%H:%M:%S") == expected
 
 
@@ -219,7 +219,7 @@ def test_only_one_request_computes_the_predictions(monkeypatch):
     ask = lambda _: crowd.predictions(now)
     with ThreadPoolExecutor(8) as pool:
         assert list(pool.map(ask, range(8))) == [1] * 8  # nothing yet: all wait for the same result
-        crowd._cache[None] = (time.monotonic() - crowd.PREDICTION_TTL - 1, "old")
+        crowd._cache[None, 0, None] = (time.monotonic() - crowd.PREDICTION_TTL - 1, "old")
         assert sorted(map(str, pool.map(ask, range(8)))) == ["2"] + ["old"] * 7
     assert len(calls) == 2
 
@@ -318,3 +318,103 @@ def test_whatif_closed_gate_slows_the_evacuation():
 def test_whatif_errors(query, status, code):
     r = whatif(**query)
     assert r.status_code == status and r.json()["error"]["code"] == code
+
+
+@pytest.fixture
+def clock_at_21(monkeypatch):
+    """The real clock, stopped at 21:00."""
+    clock = replay.ReplayClock(datetime(2026, 7, 17, 21), speed=10)
+    clock.started = 0
+    monkeypatch.setattr(replay, "clock", clock)
+    monkeypatch.setattr(clock, "started", replay.time.time() + 1e-3)
+    monkeypatch.setattr(clock, "speed", 1e-9)
+    monkeypatch.setattr(crowd, "_cache", {})
+
+
+def test_demo_panel_moves_the_clock_of_one_visitor(clock_at_21):
+    hour = lambda query="": client.get("/api/state" + query).json()["time"]
+    start = datetime.fromisoformat(hour())
+    later = datetime.fromisoformat(hour(f"?demo_offset={3 * 3600}"))
+    assert later - start == timedelta(hours=3)
+    assert datetime.fromisoformat(hour(f"?demo_offset={10 * 3600}")) - start == timedelta(hours=3)  # 7 h evening, again
+    assert hour() == start.isoformat()  # the others did not jump
+    at_midnight = client.get(f"/api/state?minutes_ahead=30&demo_offset={3 * 3600}").json()["zones"]
+    assert at_midnight != client.get("/api/state?minutes_ahead=30").json()["zones"]  # predictions are not shared
+
+
+def test_demo_panel_rain(clock_at_21, monkeypatch):
+    monkeypatch.setattr(crowd, "DEMO_RAIN", "21:20-22:00")
+    half_past = "/api/state?demo_offset=1800"
+    count = lambda url, zone: next(z["count"] for z in client.get(url).json()["zones"] if z["id"] == zone)
+    assert client.get(half_past).json()["raining"] is True
+    assert client.get(half_past + "&demo_rain=off").json()["raining"] is False
+    own = "/api/state?demo_offset=7200&demo_rain=2026-07-17T22:45:00"  # 23:00
+    assert client.get(own).json()["raining"] is True
+    assert client.get("/api/state?demo_offset=7200").json()["raining"] is False
+    assert count(own, "planet_park") < count("/api/state?demo_offset=7200", "planet_park")
+
+
+@pytest.mark.parametrize("query", ["demo_offset=abc", "demo_rain=later", "demo_rain=2026-07-17T22:45:00Z"])
+def test_demo_panel_errors(query):
+    r = client.get(f"/api/state?{query}")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_demo"
+
+
+def test_prefetch_only_makes_predictions_faster(monkeypatch):
+    from prediction import predict as model
+    now, rain = datetime(2026, 7, 17, 23, 30), ("2026-07-17T23:10:00", "2026-07-17T23:50:00")
+    model._ready.clear()
+    together = crowd.predict_all(now, rain)
+    assert model._ready
+    model._ready.clear()
+    monkeypatch.setattr(crowd, "prefetch", lambda items: None)
+    assert crowd.predict_all(now, rain) == together
+
+
+# ---------------------------------------------------------------- Command Center (command.py)
+def decisions_at(monkeypatch, iso):
+    from backend import command
+
+    freeze(monkeypatch, iso)
+    monkeypatch.setattr(crowd, "predict", real_future)
+    monkeypatch.setattr(crowd, "prefetch", lambda items: None)
+    command._report.cache_clear()
+    res = client.get("/api/command")
+    command._report.cache_clear()
+    assert res.status_code == 200
+    return res.json()
+
+
+def test_command_sends_people_out_of_a_full_arena(monkeypatch):
+    body = decisions_at(monkeypatch, "2026-07-17T22:30:00")
+    arena = next(d for d in body["decisions"] if d["id"] == "redirect-nibiru_arena")
+    assert arena["severity"] == "high" and arena["event"]["name"] == "Ozuna"
+    assert arena["density_after"] < arena["density_peak"]
+    assert arena["tested"] > 10 and body["tested"] >= arena["tested"]
+
+
+def test_command_never_fills_another_zone(monkeypatch):
+    """All decisions together: nobody is sent to a zone that gets busy because of it."""
+    for iso in ("2026-07-17T20:30:00", "2026-07-17T22:30:00", "2026-07-18T00:30:00"):
+        sent = {}
+        for d in decisions_at(monkeypatch, iso)["decisions"]:
+            for m in d.get("moves", []):
+                assert m["path"][0] == d["zone_id"] and m["path"][-1] == m["to"] and m["people"] > 0
+                sent[m["to"]] = sent.get(m["to"], 0) + m["people"]
+        now = datetime.fromisoformat(iso)
+        for zone_id, people in sent.items():
+            capacity = next(z["capacity"] for z in crowd.ZONES if z["id"] == zone_id)
+            for m in crowd.MINUTES_AHEAD:
+                assert (replay.counts_at(now + timedelta(minutes=m))[zone_id] + people) / capacity < 0.56
+
+
+def test_command_is_quiet_when_the_park_is_empty(monkeypatch):
+    assert {d["severity"] for d in decisions_at(monkeypatch, "2026-07-17T15:00:00")["decisions"]} <= {"opportunity"}
+
+
+def test_command_timeline(monkeypatch):
+    freeze(monkeypatch, "2026-07-17T22:30:00")
+    body = client.get("/api/command/timeline").json()
+    assert body["times"][0] == "2026-07-17T14:00:00" and body["times"][-1] == "2026-07-17T22:30:00"
+    assert all(len(c) == len(body["times"]) for c in body["counts"].values())
+    assert [p["minutes_ahead"] for p in body["predicted"]] == [15, 30, 60]
