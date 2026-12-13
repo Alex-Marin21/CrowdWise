@@ -1,74 +1,195 @@
-# CrowdWise AI
+<p align="center">
+  <img src="frontend/public/crowdwise-favicon.svg" alt="CrowdWise logo" width="88">
+</p>
 
-Crowd management web app for the **NIBIRU** festival park in Costinești, built in 24 hours at [hackstage.ai](https://hackstage.ai).
+<h1 align="center">CrowdWise</h1>
 
-It shows how crowded each of the 17 zones is **now and 15, 30 and 60 minutes ahead**, estimates the queues at food, coffee and bar stands, and suggests the least crowded route between two zones.
+<p align="center">
+  <b>See the crowd before it forms.</b><br>
+  Crowd prediction for the NIBIRU festival park in Costinești: one app for visitors, one for organizers.
+</p>
 
-![Crowd density per zone, festival day vs normal day](nibiru/data/preview.png)
+<p align="center">
+  <a href="https://crowdwise-nibiru.vercel.app"><b>Phone app</b></a> ·
+  <a href="https://crowdwise-nibiru.vercel.app/organizator"><b>Command Center</b></a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#run-it-locally">Run it locally</a> ·
+  <a href="shared/contract.md">API contract</a>
+</p>
+
+<p align="center">
+  <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
+  <img alt="scikit-learn" src="https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB">
+  <img alt="three.js" src="https://img.shields.io/badge/three.js-000000?logo=threedotjs&logoColor=white">
+</p>
+
+![Command Center: the park in 3D, with Nibiru Arena predicted to go from 64% to 114% full in 15 minutes](docs/images/command-center.jpg)
+
+Built in 24 hours by a team of five at [hackstage.ai](https://hackstage.ai).
+
+> [!NOTE]
+> **The crowd data is simulated.** No festival in Romania publishes visitor counts per zone. The map and the headline acts are real; the counts and set times are ours. See [About the data](#about-the-data).
+
+## The problem
+
+At a festival with tens of thousands of visitors a day, people find out that a place is full only when they get there. Organizers see a crowd when it has already formed, and by then there is little time to react.
+
+CrowdWise predicts how full each of the 17 zones of the park will be in **15, 30 and 60 minutes**:
+
+- **Visitors** find food with less waiting and a route around the crowd.
+- **Organizers** learn what is about to fill up, why, and what to prepare.
+
+We do not push crowds from one place to another. We anticipate, and the crew prepares.
+
+## For visitors: the phone app
+
+| Ask | Choose | Go |
+|:---:|:---:|:---:|
+| <img src="docs/images/phone-home.jpg" width="250" alt="Phone app home screen with the crowd forecast"> | <img src="docs/images/phone-food.jpg" width="250" alt="Food stands sorted by queue plus walking time"> | <img src="docs/images/phone-navigation.jpg" width="250" alt="3D walking navigation to the chosen stand"> |
+| The map now and up to an hour ahead | Stands sorted by queue **plus** walking time | 3D walking navigation around crowded zones |
+
+It also shows alerts and rain, works in Romanian and English, and falls back to a 2D map on devices without WebGL.
+
+## For organizers: the Command Center
+
+**1. Know what is coming.** The decision engine explains which zone fills up, the likely cause, when it passes 80% and 100%, how much extra crew it needs and at which accesses.
+
+**2. Prepare, then check.** The crew ticks off the steps. After 15 minutes the app compares its own prediction with what the data shows, including how far off it was.
+
+![A prepared plan: 64% at the start, 114% predicted, 112% in the data](docs/images/check-after-15-min.jpg)
+
+**3. Test a change before making it.** Move a show or close a gate and compare the evening with the current plan. Here, starting DJ Snake 20 minutes later makes things worse.
+
+![Simulator: moving a show 20 minutes later fills three other zones](docs/images/simulator.jpg)
+
+**4. Plan an evacuation.** The plan avoids the incident zone, splits people between the gates and estimates how long it takes until everyone is out.
+
+![Evacuation simulation with the routes to the two gates](docs/images/evacuation.jpg)
 
 ## How it works
 
+```mermaid
+flowchart LR
+    data[("Simulated season<br/>history.csv")] --> replay["Replay clock<br/>10x speed"]
+    subgraph server["FastAPI server"]
+        replay --> state["Crowd state<br/>density, queues, alerts"]
+        model["Prediction<br/>+15 / +30 / +60 min"] --> state
+        state --> route["Routes"]
+        state --> engine["Decision engine"]
+        state --> evac["Evacuation plan"]
+        whatif["What-if simulator"] --> engine
+    end
+    server --> phone["Phone app<br/>visitors"]
+    server --> pc["Command Center<br/>organizers"]
+    video["Video + YOLO"] -. "separate demo" .-> count["People count"]
 ```
-history.csv (simulated) --> FastAPI server --> React app
-                                 |
-                             predict()
 
-video + YOLO: separate demo, not connected to the server
-```
+The server does all the calculations and both apps display the same numbers. Every formula can be explained:
 
-- The **server** replays the data on an accelerated clock and computes density, trend, queues, alerts, predictions and routes.
-- The **app** only displays what the server sends, refreshed every 2 seconds.
-- **Routes** use Dijkstra, where crowded zones cost more to walk through.
+| Part | Method | Code |
+|---|---|---|
+| **Prediction** | One gradient boosting model per horizon, using the typical day, the current trend and the line-up | [`prediction/`](prediction/) |
+| **Routes** | Dijkstra over the park graph. Walking time is multiplied by `1 + 2 × density²`, so crowded zones cost more | [`backend/routing.py`](backend/routing.py) |
+| **Decision engine** | Finds when a zone reaches 80% and 100%. Extra crew: one person for every 250 more visitors (our assumption) | [`backend/command.py`](backend/command.py) |
+| **What-if simulator** | Recalculates the evening with the moved show or the closed gate | [`backend/whatif.py`](backend/whatif.py) |
+| **Evacuation** | Walking time plus waiting time at the gate. The biggest crowds are assigned first, to the gate where they get out fastest | [`prediction/evacuation.py`](prediction/evacuation.py) |
+
+The decision engine is not a chatbot: its advice comes from the predictions and the rules above, so the same situation always gives the same answer.
+
+### How good is the prediction?
+
+Average error in people per zone, on two festival days the model never saw in training:
+
+| Horizon | Assuming nothing changes | CrowdWise | Error reduced by | Full zones: precision / recall |
+|---|---:|---:|---:|---:|
+| +15 min | 175 | **102** | 41% | 93% / 92% |
+| +30 min | 288 | **133** | 54% | 94% / 93% |
+| +60 min | 475 | **159** | 66% | 93% / 89% |
+
+These results are on simulated data. They show that the method works, not how accurate it would be in the real park. Details: [prediction/README.md](prediction/README.md).
 
 ## About the data
 
-The crowd numbers are **simulated**: there is no public per-zone data for any Romanian festival. They are anchored in real facts (about 70,000 visitors a day, the real schedule hours and line-up, the official map). Zone capacities and the differences between stands are estimates.
+| Real | Simulated or estimated |
+|---|---|
+| The official NIBIRU map, with 17 zones and 182 stands | The number of people in each zone |
+| About 70,000 visitors a day at GALAXIA, as reported in the press | Zone capacities |
+| The GALAXIA and NEBULA X headliners | Set times and the smaller shows |
+| Opening hours | Queues at the stands, rain during the demo |
 
-We have no cameras on site. The YOLO demo shows on a video how people could be counted in production. Details: [nibiru/data/README.md](nibiru/data/README.md).
+The app replays the evening of 17 July 2026 ten times faster, in a loop. Because it is a replay, starting a plan does not change the crowd, and the app says so.
 
-## Run the server
+**How would it get real counts?** From cameras. As a separate demo, YOLO11 counts people in crowd videos. It is not connected to the app. More in [detection/README.md](detection/README.md).
 
-You need Python 3.10 or newer. From the repo root:
+<img src="docs/images/detection.jpg" alt="YOLO11 detecting 28 people in a frame of a crowded street at night" width="640">
+
+## Run it locally
+
+You need **Python 3.13** and **Node 20.19+ or 22.12+**.
+
+**1. Start the server**, from the repo root:
 
 ```bash
 python3 -m venv backend/.venv
 backend/.venv/bin/pip install -r backend/requirements.txt
-backend/.venv/bin/uvicorn backend.main:app --reload --port 8000
+backend/.venv/bin/uvicorn backend.main:app --port 8000
 ```
 
 On Windows, use `backend\.venv\Scripts\` instead of `backend/.venv/bin/`.
 
-Then open http://localhost:8000/docs. Settings and tests: [backend/README.md](backend/README.md).
+**2. Start the apps**, in a second terminal:
 
-## Two apps, one server
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-| App | For | Local | Live |
-|---|---|---|---|
-| Phone app | visitors | http://localhost:5173 | https://crowdwise-nibiru.vercel.app |
-| Command Center (PC) | organizers | http://localhost:5173/command.html | https://crowdwise-nibiru.vercel.app/organizator |
+**3. Open them:**
 
-Run the frontend with `cd frontend && npm install && npm run dev`. The Command Center always needs the server; the phone app starts with mock data (see `frontend/src/api.js`).
+| | Local | Live |
+|---|---|---|
+| Phone app | http://localhost:5173 | [crowdwise-nibiru.vercel.app](https://crowdwise-nibiru.vercel.app) |
+| Command Center | http://localhost:5173/command.html | [crowdwise-nibiru.vercel.app/organizator](https://crowdwise-nibiru.vercel.app/organizator) |
+| API docs | http://localhost:8000/docs | |
 
-The Command Center (`frontend/src/desktop/`) shows what comes in the next hour, why, and what to prepare. We do not move people: we anticipate, the crew prepares. For every zone that gets too full, `backend/command.py` computes from the predictions how fast it fills (people per minute), when it reaches 80% and 100%, how much extra crew it needs (our assumption: 1 person for every 250 more visitors) and the accesses from the park graph where that crew goes. The formulas are shown in the app. It also simulates the options the organizer controls: moving a show, the rain, and the quieter stands the phone app shows (people choose).
+Locally, the phone app starts with sample data. To connect it to the server, set `USE_MOCK = false` in [`frontend/src/api.js`](frontend/src/api.js).
 
-**Publish:** `npx vercel --prod` from the repo root, on an up to date `main`. The settings are in `vercel.json`.
+**Try this first:** in the Command Center, click the clock, choose **22:05** and open *Nibiru Arena: filling up*.
 
-## Repo and team
+### Tests
 
-| Folder | What | Who | Status |
-|---|---|---|---|
-| `backend/` | API, routing, alerts, queues | Alex | done |
-| `prediction/` | crowd prediction | Vlad | done |
-| `detection/` | YOLO demo on a video | Ada | done |
-| `frontend/` | map, panels, RO/EN | Alexia, Maria | done |
-| `shared/` | API contract, zones, stands, mocks | everyone | v1.2 |
-| `nibiru/` | simulated data, official map, video links | everyone | done |
+```bash
+backend/.venv/bin/python -m pytest backend prediction
+```
 
-**Before you write code, read [shared/contract.md](shared/contract.md)**: it is the source of truth for zone ids, endpoints, JSON fields and formulas.
+96 tests cover the API, the predictions, the routes, the rain and the evacuation plan.
 
-## Working together
+## Repository
 
-1. Work on your own branch, never directly on `main`.
-2. Run `git pull origin main` often.
-3. Open a small Pull Request when something works. Alex reviews and merges it.
-4. Tell the whole team before changing anything in `shared/`.
+| Folder | What is inside |
+|---|---|
+| [`backend/`](backend/) | FastAPI server: replay, crowd state, routes, decision engine, simulator |
+| [`prediction/`](prediction/) | Prediction model, its evaluation, evacuation and rain |
+| [`frontend/`](frontend/) | React apps: phone (`src/ui`, `src/map`) and Command Center (`src/desktop`) |
+| [`detection/`](detection/) | YOLO11 people counting on video |
+| [`shared/`](shared/) | [API contract](shared/contract.md), zones, stands and the park graph |
+| [`nibiru/`](nibiru/) | Simulated data and its generator, official map, 3D model source |
+
+**Built with:** Python, FastAPI, NetworkX, pandas and scikit-learn; React, Vite, Tailwind CSS, Leaflet and three.js; Ultralytics YOLO11. Hosted on Vercel.
+
+## Team
+
+| | Worked on |
+|---|---|
+| **Alex** | Team lead, backend, integration, Command Center |
+| **Vlad** | Prediction, evacuation, decision engine |
+| **Ada** | People detection on video |
+| **Alexia** | Map and navigation |
+| **Maria** | Phone interface, Romanian and English |
+
+We used Claude Code as an AI assistant during the build.
+
+The official map and the NIBIRU name belong to their owners.
