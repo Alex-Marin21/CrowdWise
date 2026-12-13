@@ -2,7 +2,7 @@ import { Check, CloudRain, Clock, ListChecks, TriangleAlert, UtensilsCrossed, Us
 import { clock, describe, useText } from '../text.js'
 import { EffectBar } from './charts.jsx'
 
-const ICONS = { redirect: Users, queues: UtensilsCrossed, rain: CloudRain, show: Clock }
+const ICONS = { prepare: Users, queues: UtensilsCrossed, rain: CloudRain, show: Clock }
 
 export function Severity({ level }) {
   const { t } = useText()
@@ -18,7 +18,7 @@ export function Plan({ decision, time, standName, applied, onApply, onClose }) {
   return (
     <div className="plan">
       <p className="plan-why">{d.why}</p>
-      <EffectBar effect={d.effect} names={d.effect.forecast ? [t('cc.effect.dry'), t('cc.effect.rain')] : [t('cc.effect.before'), t('cc.effect.after')]} />
+      <EffectBar effect={d.effect} names={d.names} />
       <ol className="steps">{d.steps.map((s) => <li key={s}>{s}</li>)}</ol>
       {applied ? (
         <div className={`applied${due ? ' is-due' : ''}`}>
@@ -54,7 +54,7 @@ export default function Engine({ decisions, tested, time, standName, selected, c
     <section className="panel engine">
       <header>
         <h2>{t('cc.engine.title')}</h2>
-        <p>{tested ? t('cc.engine.tested', { n: number(tested), d: decisions.length }) : t('cc.engine.quiet_sub')}</p>
+        <p>{!decisions.length ? t('cc.engine.quiet_sub') : tested ? t('cc.engine.tested', { n: number(tested), d: decisions.length }) : t('cc.engine.count', { d: decisions.length })}</p>
       </header>
       {decisions.length === 0 && (
         <div className="empty"><ListChecks size={22} /><p>{t('cc.engine.quiet')}</p></div>
