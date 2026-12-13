@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createRain } from '../../map/rain3d.js'
 import { FOV, GROUND_Y, HOME, LEVELS, PEOPLE_PER_DOT, placeCamera, toMap, toWorld } from './space.js'
 
-// The festival at night, for the Command Center: the 3D model of the phone app with night light,
+// The park for the Command Center: the 3D model and the daylight of the phone app,
 // one dot for every 10 people, and moving arrows where the Decision Engine sends them.
-const SKY = '#070618'
+const SKY = { dry: new THREE.Color('#d6eaf5'), rain: new THREE.Color('#a9b8c6') }
 const WIDE = 1.8 // width / height that shows both gates
 const LIMITS = { x: [700, 1850], y: [200, 950] }
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -100,19 +100,19 @@ function createCrowd(spots, ids) {
         p.x += sin(t) * 0.16;
         p.z += cos(t * 0.8) * 0.16;
         p.y += abs(sin(t * 2.6)) * 0.1;
-        color = mix(tint[z] * 0.85, mix(tint[z], vec3(1.0), 0.22), fract(seed * 7.0));
+        color = mix(tint[z] * 0.85, mix(tint[z], vec3(1.0), 0.12), fract(seed * 7.0));
         alpha = here * dim[z];
         vec4 view = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * view;
-        gl_PointSize = here <= 0.0 ? 0.0 : clamp(scale * 0.78 / -view.z, 3.5, 26.0);
+        gl_PointSize = here <= 0.0 ? 0.0 : clamp(scale * 0.92 / -view.z, 4.5, 26.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 color;
       varying float alpha;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        float light = smoothstep(1.0, 0.0, d);
-        gl_FragColor = vec4(color, alpha * (light * 0.3 + smoothstep(0.62, 0.36, d) * 0.7));
+        vec3 rim = mix(color, vec3(1.0), smoothstep(0.58, 0.72, d)); // white edge: green people stay visible on grass
+        gl_FragColor = vec4(rim, alpha * smoothstep(1.0, 0.85, d));
         #include <colorspace_fragment>
       }`,
   })
@@ -139,66 +139,43 @@ const flowMaterial = (length, strength) => new THREE.ShaderMaterial({
       float arrow = smoothstep(0.0, 0.08, chevron) * smoothstep(0.5, 0.4, chevron);
       float edge = smoothstep(1.0, 0.75, abs(c));
       float ends = smoothstep(0.0, 2.5, a) * smoothstep(0.0, 1.2, length - a);
-      vec3 color = mix(vec3(0.62, 0.45, 1.0), vec3(1.0), arrow);
-      gl_FragColor = vec4(color, edge * ends * (0.5 + 0.5 * arrow) * strength);
+      vec3 color = mix(vec3(0.2, 0.03, 0.9), vec3(1.0), arrow);
+      gl_FragColor = vec4(color, edge * ends * (0.75 + 0.25 * arrow) * strength);
       #include <colorspace_fragment>
     }`,
 })
 
-/** Throws when the browser cannot draw 3D (WebGL off): CrowdMap.jsx then uses nightPicture.js. */
-export async function createNightScene(canvas, zones, spots) {
+/** Throws when the browser cannot draw 3D (WebGL off): CrowdMap.jsx then uses parkPicture.js. */
+export async function createParkScene(canvas, zones, spots) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.25
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(SKY)
-  scene.fog = new THREE.Fog(SKY, 110, 235)
+  scene.background = SKY.dry.clone()
+  scene.fog = new THREE.Fog('#d6eaf5', 140, 330)
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 700)
   const controls = new MapControls(camera, canvas)
   Object.assign(controls, { enableDamping: !still, dampingFactor: 0.08, minDistance: 22, maxDistance: 150, maxPolarAngle: 1.3, zoomToCursor: true })
 
-  // night: blue moonlight from the sea, violet shade
-  scene.add(new THREE.HemisphereLight('#7f78cf', '#1b1033', 0.62))
-  const moon = new THREE.DirectionalLight('#b5b4ff', 0.5)
-  moon.position.set(70, 80, -50)
-  moon.target.position.set(32, 0, 6)
-  moon.castShadow = true
-  moon.shadow.mapSize.set(4096, 4096)
-  Object.assign(moon.shadow.camera, { left: -80, right: 80, top: 65, bottom: -65, near: 1, far: 240 })
-  moon.shadow.normalBias = 0.05
-  scene.add(moon, moon.target)
-  const lamp = (at, height, color, power, reach) => {
-    const l = new THREE.PointLight(color, power, reach, 1.6)
-    l.position.copy(toWorld(at, height))
-    scene.add(l)
-    return l
-  }
-  const stageLights = [
-    lamp([1290, 790], 5, '#ff3da0', 150, 20),
-    lamp([1600, 340], 5, '#ff5bb5', 110, 18),
-    lamp([1415, 555], 6, '#58c8ff', 26, 14),
-    lamp([1330, 445], 6, '#ffb765', 30, 20),
-    lamp([1040, 300], 7, '#b06bff', 70, 20),
-    lamp([1040, 600], 9, '#7f7bff', 90, 34),
-    lamp([890, 380], 5, '#ffb765', 16, 12),
-  ]
+  const skyLight = new THREE.HemisphereLight('#ffffff', '#d9cdbb', 1.75)
+  scene.add(skyLight)
+  const sun = new THREE.DirectionalLight('#fff4e0', 1.9)
+  sun.position.set(70, 80, -50) // from the north east: the stages that face the camera are lit
+  sun.target.position.set(32, 0, 6)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(4096, 4096)
+  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 65, bottom: -65, near: 1, far: 240 })
+  sun.shadow.normalBias = 0.05
+  scene.add(sun, sun.target)
 
   const { scene: model } = await new GLTFLoader().loadAsync('/nibiru_map.glb')
   const solid = []
   model.traverse((o) => {
     if (!o.isMesh) return
     solid.push(o)
-    if (o.material.name === 'glow') {
-      o.material.color.setScalar(1.5)
-      o.material.toneMapped = false
-      return
-    }
     o.castShadow = o.receiveShadow = true
-    if (o.material.name === 'paint') o.material.color.set('#8d89ad')
   })
   scene.add(model)
   renderer.shadowMap.autoUpdate = false
@@ -210,7 +187,7 @@ export async function createNightScene(canvas, zones, spots) {
     const size = 8 + Math.sqrt(z.capacity) / 4.4
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: soft, color: LEVELS.low, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+      new THREE.MeshBasicMaterial({ map: soft, color: LEVELS.low, transparent: true, opacity: 0, depthWrite: false, fog: false }),
     )
     const s = spots?.[z.id]
     const n = s ? Math.min(400, s.length) : 0
@@ -228,7 +205,7 @@ export async function createNightScene(canvas, zones, spots) {
     new THREE.CylinderGeometry(3.2, 3.2, 26, 40, 1, true).translate(0, 13, 0),
     new THREE.ShaderMaterial({
       uniforms: { color: { value: new THREE.Color(LEVELS.high) }, strength: { value: 0 } },
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying float h; void main() { h = position.y / 26.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform vec3 color; uniform float strength; varying float h; void main() { gl_FragColor = vec4(color, strength * 0.34 * pow(1.0 - h, 2.2)); }',
     }),
@@ -292,7 +269,7 @@ export async function createNightScene(canvas, zones, spots) {
         if (!s) return
         const faded = focus && !focus.includes(z.id)
         heat[i].material.color.set(LEVELS[s.level])
-        heat[i].material.opacity = Math.min(s.density, 1.15) * (s.level === 'low' ? 0.6 : 0.85) * (faded ? 0.55 : 1)
+        heat[i].material.opacity = Math.min(s.density, 1.15) * (s.level === 'low' ? 0.3 : 0.55) * (faded ? 0.55 : 1)
         if (!crowd) return
         crowd.goal[i] = s.count / PEOPLE_PER_DOT
         crowd.tintGoal[i].set(LEVELS[s.level])
@@ -316,7 +293,7 @@ export async function createNightScene(canvas, zones, spots) {
       beam.userData.goal = zone ? 1 : 0
       if (!zone) return
       beam.position.copy(heat[ids.indexOf(zone.id)].position)
-      beam.material.uniforms.color.value.set(LEVELS[level] ?? '#a78bfa')
+      beam.material.uniforms.color.value.set(LEVELS[level] ?? '#7b2cf5')
     },
 
     setRain(raining) { wetGoal = raining ? 1 : 0 },
@@ -361,12 +338,14 @@ export async function createNightScene(canvas, zones, spots) {
       }
       if (!still) {
         for (const f of flows.children) f.material.uniforms.time.value = seconds
-        stageLights[0].color.setHSL(0.88 + 0.06 * Math.sin(seconds * 0.7), 1, 0.6)
-        stageLights[1].color.setHSL(0.8 + 0.1 * Math.sin(seconds * 0.5 + 2), 1, 0.65)
       }
       const b = beam.material.uniforms.strength
       b.value += ((beam.userData.goal ?? 0) - b.value) * near
       wet += (wetGoal - wet) * near
+      scene.background.lerpColors(SKY.dry, SKY.rain, wet)
+      scene.fog.color.copy(scene.background)
+      skyLight.intensity = 1.75 - 0.25 * wet
+      sun.intensity = 1.9 - 1.35 * wet
       rain.update(seconds, controls.target, still ? 0 : wet * 0.45)
       renderer.render(scene, camera)
     },
