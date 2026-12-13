@@ -62,7 +62,7 @@ It also shows alerts and rain, works in Romanian and English, and falls back to 
 
 **3. Test a change before making it.** Move a show or close a gate and compare the evening with the current plan. Here, starting DJ Snake 20 minutes later makes things worse.
 
-![Simulator: moving a show 20 minutes later fills three other zones](docs/images/simulator.jpg)
+![Simulator: moving a show 20 minutes later fills other zones](docs/images/simulator.jpg)
 
 **4. Plan an evacuation.** The plan avoids the incident zone, splits people between the gates and estimates how long it takes until everyone is out.
 
@@ -72,18 +72,17 @@ It also shows alerts and rain, works in Romanian and English, and falls back to 
 
 ```mermaid
 flowchart LR
-    data[("Simulated season<br/>history.csv")] --> replay["Replay clock<br/>10x speed"]
+    data[("Simulated season<br/>history.csv")] --> state
     subgraph server["FastAPI server"]
-        replay --> state["Crowd state<br/>density, queues, alerts"]
-        model["Prediction<br/>+15 / +30 / +60 min"] --> state
-        state --> route["Routes"]
-        state --> engine["Decision engine"]
+        state["Crowd state<br/>now, +15, +30, +60 min"] --> route["Routes and queues"]
         state --> evac["Evacuation plan"]
-        whatif["What-if simulator"] --> engine
+        state --> engine["Decision engine"]
+        state --> whatif["What-if simulator"]
     end
-    server --> phone["Phone app<br/>visitors"]
-    server --> pc["Command Center<br/>organizers"]
-    video["Video + YOLO"] -. "separate demo" .-> count["People count"]
+    route --> phone["Phone app<br/>visitors"]
+    evac --> pc["Command Center<br/>organizers"]
+    engine --> pc
+    whatif --> pc
 ```
 
 The server does all the calculations and both apps display the same numbers. Every formula can be explained:
