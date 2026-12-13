@@ -47,7 +47,8 @@ export default function CommandCenter() {
   const [minutes, setMinutes] = useState(0)
   const [zoneId, setZoneId] = useState(null)
   const [decisionId, setDecisionId] = useState(undefined) // undefined = the most urgent one, null = none
-  const [applied, setApplied] = useState(loadApplied) // { id: { decision, at, checkAt } }
+  const [applied, setApplied] = useState(loadApplied) // { id: { decision, at, checkAt, start, predicted, done, sent } }
+  const [simulate, setSimulate] = useState(null) // { show, shift } to open in the simulator
   const [incident, setIncident] = useState(null)
   const [reload, setReload] = useState(0)
 
@@ -98,8 +99,32 @@ export default function CommandCenter() {
   }, [report, applied])
   const decision = decisionId === null ? null : decisions.find((d) => d.id === decisionId) ?? decisions[0] ?? null
 
-  const apply = (d) => setApplied((a) => ({ ...a, [d.id]: { decision: d, at: report.time, checkAt: plusMinutes(report.time, CHECK_AFTER) } }))
+  // start and predicted are kept from this moment, to compare them with what is counted at the check time
+  const apply = (d) => {
+    const plan = { decision: d, at: report.time, checkAt: plusMinutes(report.time, CHECK_AFTER) }
+    if (d.kind === 'prepare') Object.assign(plan, { start: states[0][d.zone_id].density, predicted: states[CHECK_AFTER][d.zone_id].density })
+    setApplied((a) => ({ ...a, [d.id]: plan }))
+  }
+  const progress = (id, patch) => setApplied((a) => ({ ...a, [id]: { ...a[id], ...patch } }))
   const close = (id) => setApplied((a) => Object.fromEntries(Object.entries(a).filter(([k]) => k !== id)))
+
+  // the plans with what was counted at their check time (the data has one step every 5 minutes)
+  const { timeline } = data
+  const plans = useMemo(() => Object.fromEntries(Object.entries(applied).map(([id, a]) => {
+    const z = a.predicted != null && zones.find((x) => x.id === a.decision.zone_id)
+    if (!z || !timeline || timeline.times.at(-1) < plusMinutes(a.checkAt, -4)) return [id, a]
+    const i = timeline.times.findLastIndex((x) => x <= a.checkAt)
+    return [id, i < 0 || timeline.times[i] <= a.at ? a : { ...a, actual: timeline.counts[z.id][i] / z.capacity }]
+  })), [applied, timeline, zones])
+
+  // "See in the simulator": its list of shows has to arrive first
+  const { options: simulatorOptions, setChange: setSimulatorChange } = whatIf
+  useEffect(() => {
+    if (!simulate || !simulatorOptions) return
+    if (simulatorOptions.shows.some((s) => s.id === simulate.show && s.shifts.includes(simulate.shift))) setSimulatorChange(simulate)
+    setSimulate(null)
+  }, [simulate, simulatorOptions, setSimulatorChange])
+  const openSimulator = (change) => { setSimulate(change); open('whatif') }
 
   const changeDemo = (next) => {
     setDemo(next)
@@ -197,7 +222,7 @@ export default function CommandCenter() {
         {view === 'overview' && (
           <>
             <Kpis data={data} zones={zones} />
-            <Engine decisions={decisions} tested={report.tested} time={report.time} standName={standName} selected={decision?.id} applied={applied} onSelect={(id) => { setDecisionId(id); setZoneId(null) }} onApply={apply} onClose={close} />
+            <Engine decisions={decisions} tested={report.tested} time={report.time} standName={standName} selected={decision?.id} applied={plans} onSelect={(id) => { setDecisionId(id); setZoneId(null) }} onApply={apply} onClose={close} onProgress={progress} onSimulate={openSimulator} />
             <div className="bottom">
               <Forecast states={states} zones={zones} limit={5} selected={chartZone.id} onSelect={pickZone} />
               <ZoneChart timeline={data.timeline} zone={chartZone} steps={25} />
@@ -208,8 +233,8 @@ export default function CommandCenter() {
         {view === 'map' && <ZonePanel zone={zone} data={data} standName={standName} onClose={() => setZoneId(null)} />}
         {view === 'decisions' && (
           <>
-            <Engine decisions={decisions} tested={report.tested} time={report.time} standName={standName} selected={null} applied={applied} onSelect={(id) => { setDecisionId(id ?? decision?.id); setZoneId(null) }} current={decision?.id} />
-            <DecisionDetail decision={decision} data={data} zones={zones} standName={standName} applied={decision && applied[decision.id]} onApply={apply} onClose={close} />
+            <Engine decisions={decisions} tested={report.tested} time={report.time} standName={standName} selected={null} applied={plans} onSelect={(id) => { setDecisionId(id ?? decision?.id); setZoneId(null) }} current={decision?.id} />
+            <DecisionDetail decision={decision} data={data} zones={zones} standName={standName} applied={decision && plans[decision.id]} onApply={apply} onClose={close} onProgress={progress} onSimulate={openSimulator} />
           </>
         )}
         {view === 'predictions' && <Predictions data={data} zones={zones} states={states} selected={zoneId} onSelect={setZoneId} />}

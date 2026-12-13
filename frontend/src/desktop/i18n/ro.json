@@ -184,5 +184,17 @@
   "cc.f.extra": "Oameni în plus: cel mai mare dintre vârf − acum și vârf − 80% din capacitate",
   "cc.detail.accesses": "Accesele, din graful parcului",
   "cc.detail.access_main": "personal în plus",
-  "cc.detail.people_now": "Oameni acum"
+  "cc.detail.people_now": "Oameni acum",
+  "cc.ready.some": "Pregătit: {done} din {all} pași",
+  "cc.ready.all": "Totul e pregătit: {done} din {all} pași",
+  "cc.ready.badge": "Pregătit",
+  "cc.ready.sent": "Personal trimis",
+  "cc.ready.of": "din {n}",
+  "cc.verify.start": "La start, {time}",
+  "cc.verify.predicted": "Prezis, {time}",
+  "cc.verify.actual": "În date, {time}",
+  "cc.verify.off": "Predicția a greșit cu {n} puncte procentuale.",
+  "cc.verify.exact": "Predicția s-a confirmat exact.",
+  "cc.verify.note": "Datele sunt o reluare, deci planul nu schimbă aglomerația.",
+  "cc.see_simulator": "Vezi în simulator"
 }
