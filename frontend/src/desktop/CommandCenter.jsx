@@ -138,7 +138,7 @@ export default function CommandCenter() {
   if (!states || !zones.length) {
     return (
       <main className="boot">
-        <img src="/favicon.svg" alt="" width="56" height="56" />
+        <img src="/crowdwise-favicon.svg" alt="" width="56" height="56" />
         <h1>CrowdWise</h1>
         <p>{offline ? t('cc.boot.offline') : t('cc.boot.loading')}</p>
       </main>
@@ -179,7 +179,7 @@ export default function CommandCenter() {
     <div className="shell">
       <nav className="nav" aria-label="CrowdWise">
         <a className="brand" href="#overview">
-          <img src="/favicon.svg" alt="" width="34" height="34" />
+          <img src="/crowdwise-favicon.svg" alt="" width="34" height="34" />
           <span><b>CrowdWise</b><small>NIBIRU, Costinești</small></span>
         </a>
         <ul>
