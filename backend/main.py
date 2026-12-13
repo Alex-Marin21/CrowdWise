@@ -144,7 +144,7 @@ def balance():
 
 @app.get("/api/command")
 def command_center():
-    """Desktop Command Center: the problems of the next hour and the best fix found for each (command.py)."""
+    """Desktop Command Center: what comes in the next hour, why, and what to prepare (command.py)."""
     from . import command  # here, like balance.py: the server starts without it
 
     return command.report(replay.clock.now())

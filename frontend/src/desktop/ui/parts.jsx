@@ -58,22 +58,21 @@ export function Forecast({ states, zones, limit, selected, onSelect }) {
   )
 }
 
-/** How full one zone was and will be. planned = the states with the applied measures, or the same states. */
-export function ZoneChart({ timeline, zone, planned, steps = 24, title, children }) {
+/** How full one zone was and will be. */
+export function ZoneChart({ timeline, zone, steps = 24, title, children }) {
   const { t, percent, zone: name } = useText()
   if (!timeline || !zone) return null
   const from = Math.max(0, timeline.times.length - steps)
   const past = timeline.times.slice(from).map((time, i) => ({ time, value: timeline.counts[zone.id][from + i] / zone.capacity }))
   const future = timeline.predicted.map((p) => ({ time: p.time, value: p.counts[zone.id] / zone.capacity }))
-  const moved = planned ? timeline.predicted.map((p) => ({ time: p.time, value: (p.counts[zone.id] + planned) / zone.capacity })) : []
   return (
     <section className="panel zone-chart">
       <header>
         <h2>{title ?? name(zone.id)}</h2>
-        <p className="keys"><span>{t('cc.chart.past')}</span><span className="is-future">{t('cc.chart.future')}</span>{moved.length > 0 && <span className="is-plan">{t('cc.chart.plan')}</span>}</p>
+        <p className="keys"><span>{t('cc.chart.past')}</span><span className="is-future">{t('cc.chart.future')}</span></p>
         {children}
       </header>
-      <LineChart past={past} future={future} plan={moved} names={{ plan: t('cc.chart.plan') }} format={percent} floorMax={1} limit={{ value: 0.8, label: t('cc.chart.limit') }} label={t('cc.chart.zone_label', { zone: name(zone.id) })} />
+      <LineChart past={past} future={future} format={percent} floorMax={1} limit={{ value: 0.8, label: t('cc.chart.limit') }} label={t('cc.chart.zone_label', { zone: name(zone.id) })} />
     </section>
   )
 }
