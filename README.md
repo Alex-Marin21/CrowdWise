@@ -45,9 +45,9 @@ Then open http://localhost:8000/docs. Settings and tests: [backend/README.md](ba
 | Folder | What | Who | Status |
 |---|---|---|---|
 | `backend/` | API, routing, alerts, queues | Alex | done |
-| `prediction/` | crowd prediction | Vlad | in progress |
-| `detection/` | YOLO demo on a video | Ada | in progress |
-| `frontend/` | map, panels, RO/EN | Alexia, Maria | in progress (branch `frontend-map`) |
+| `prediction/` | crowd prediction | Vlad | done |
+| `detection/` | YOLO demo on a video | Ada | done |
+| `frontend/` | map, panels, RO/EN | Alexia, Maria | done |
 | `shared/` | API contract, zones, stands, mocks | everyone | v1.2 |
 | `nibiru/` | simulated data, official map, video links | everyone | done |
 
