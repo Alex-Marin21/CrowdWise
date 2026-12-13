@@ -372,7 +372,7 @@ select { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--lin
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* Decision detail: the calculations, in sight */
-.facts.formulas { flex-direction: column; gap: 10px; }
-.facts.formulas div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: baseline; }
-.facts.formulas dd { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.facts.formulas dd small { display: block; margin-top: 3px; color: var(--soft); font-size: 12px; font-weight: 400; }
+.facts.formulas { flex-direction: column; gap: 8px; }
+.facts.formulas div { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: baseline; }
+.facts.formulas dd { font-size: 14px; font-weight: 500; line-height: 20px; }
+.facts.formulas dd small { display: block; margin-top: 4px; color: var(--muted); line-height: 16px; font-size: 12px; font-weight: 400; }

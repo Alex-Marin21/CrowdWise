@@ -5,7 +5,7 @@ import { createRain } from '../../map/rain3d.js'
 import { FOV, GROUND_Y, HOME, LEVELS, PEOPLE_PER_DOT, placeCamera, toMap, toWorld } from './space.js'
 
 // The park for the Command Center: the 3D model and the daylight of the phone app,
-// one dot for every 10 people, and moving arrows where the Decision Engine sends them.
+// one dot for every 10 people, and moving arrows for the evacuation.
 const SKY = { dry: new THREE.Color('#d6eaf5'), rain: new THREE.Color('#a9b8c6') }
 const WIDE = 1.8 // width / height that shows both gates
 const LIMITS = { x: [700, 1850], y: [200, 950] }

@@ -13,7 +13,7 @@ import { Analytics, DecisionDetail, Incidents, Predictions, WhatIf, ZonePanel } 
 const VIEWS = [['overview', LayoutDashboard], ['map', MapIcon], ['decisions', BrainCircuit], ['predictions', TrendingUp], ['whatif', FlaskConical], ['incidents', Siren], ['analytics', BarChart3]]
 const NO_MAP = ['predictions', 'analytics']
 const CHECK_AFTER = 15 // minutes
-const APPLIED_KEY = 'crowdwise_applied'
+const APPLIED_KEY = 'crowdwise_prepared' // not the old crowdwise_applied: those decisions have another shape
 const MOMENTS = ['21:00', '22:05', '23:20', '00:30', '02:40'] // the same as the demo panel of the phone app
 
 const viewFromUrl = () => {
