@@ -1,4 +1,4 @@
-# prediction/ (Vlad)
+# Prediction
 
 `predict(zone_id, history, minutes_ahead) -> int`, exactly as in `shared/contract.md` section 5.5.
 
@@ -36,7 +36,7 @@ to steps 1 + 2 only (`features.profile_forecast`). It never crashes because of t
 | `test_predict.py` | contract tests: types, speed < 50 ms, all 17 zones, errors, headliner effect |
 | `plot_eval.py` | `eval_chart.png` for the pitch |
 
-Data is read from `backend/data/` (`history.csv`, `events.csv`) and `shared/zones.json`; set `CROWDWISE_DATA` to use another folder.
+Data is read from `nibiru/data/` (`history.csv`, `events.csv`) and `shared/zones.json`; set `CROWDWISE_DATA` to use another folder.
 
 ```
 pip install -r prediction/requirements.txt
@@ -56,4 +56,4 @@ python prediction/predict.py 2026-07-17T23:00:00                  # table for al
 MAE = average error in people per zone. Early warning = zone not red now but red at the target time.
 On another simulated season (`generate_history.py --seed 7`) the numbers are almost the same (-39% / -52% / -65%).
 Caveat: the history is simulated, so these numbers show the pipeline works, not real-world accuracy.
-In production the model is retrained on counts from our cameras.
+In production the model would be retrained on real counts, for example from cameras.
