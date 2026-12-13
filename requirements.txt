@@ -1,0 +1,8 @@
+# Only for Vercel: exact versions, the same scikit-learn that trained prediction/model.pkl.
+# On your laptop use backend/requirements.txt.
+fastapi==0.168.0
+networkx==3.7
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.9.1
+scipy==1.18.1

@@ -1,0 +1,12 @@
+node_modules
+dist
+__pycache__
+.vercel
+.venv
+graphify-out
+referinte
+old
+detection
+nibiru/video
+nibiru/model3d
+*.pdf
