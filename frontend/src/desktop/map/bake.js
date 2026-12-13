@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { EXTRA_ALLEYS, WALKWAYS } from '../../map/paths.js'
-import { createNightScene } from './nightScene.js'
+import { createParkScene } from './parkScene.js'
 import { GROUND_Y, PEOPLE_PER_DOT, toWorld } from './space.js'
 
-// Only for development: makes spots.json (where people can stand) and public/command-night.jpg (the picture for
+// Only for development: makes spots.json (where people can stand) and public/command-map.jpg (the picture for
 // browsers without WebGL). Needed again only when the 3D model, the light or HOME changes:
 // npm run dev, open command.html?bake in a 2400 x 1350 window, save window.baked.spots as spots.json, then call
 // window.baked.draw() and take a screenshot of the page (some browsers return noise when a canvas is exported).
@@ -92,7 +92,7 @@ export async function bakePage(zones) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'display:block;width:2400px;height:1350px'
   document.body.replaceChildren(canvas)
-  const view = await createNightScene(canvas, zones, null)
+  const view = await createParkScene(canvas, zones, null)
   window.baked = {
     spots: bakeSpots(view, zones),
     draw: () => requestAnimationFrame(() => view.frame(0, 0)),

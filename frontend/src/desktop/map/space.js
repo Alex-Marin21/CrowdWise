@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-// Shared by the 3D map (nightScene.js) and the picture version for browsers without WebGL (nightPicture.js):
+// Shared by the 3D map (parkScene.js) and the picture version for browsers without WebGL (parkPicture.js):
 // the same camera and the same places for the people.
 // Like the phone map: 10 map px = 1 unit, the middle of the official map is the origin.
 const MIDDLE = [960, 504]
@@ -29,4 +29,4 @@ export function placeCamera(camera, { at, distance, tilt, turn }) {
   return target
 }
 
-export const LEVELS = { low: '#23d17c', medium: '#ffb224', high: '#ff3b5c' }
+export const LEVELS = { low: '#16a34a', medium: '#ea8a00', high: '#e11d2e' }
