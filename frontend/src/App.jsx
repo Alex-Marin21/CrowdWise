@@ -247,11 +247,6 @@ export default function App() {
             alertCount={nowState?.alerts?.length ?? 0}
             onBell={() => setAlertsOpen(true)}
             offline={offline} minutesAhead={minutesAhead}
-            onHoldOrganizer={openDemoPanel}
-            onOrganizer={() => {
-              setAlertsOpen(false)
-              setPanel({ type: 'organizer' })
-            }}
           />
 
         )}
