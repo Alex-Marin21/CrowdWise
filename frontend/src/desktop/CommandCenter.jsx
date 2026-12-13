@@ -7,13 +7,13 @@ import CrowdMap from './map/CrowdMap.jsx'
 import { clock, plusMinutes, useText } from './text.js'
 import Engine from './ui/Engine.jsx'
 import { Forecast, Kpis, Program, ZoneChart } from './ui/parts.jsx'
-import { useCommand, useEvacuationAt, withMoves } from './useCommand.js'
+import { useCommand, useEvacuationAt } from './useCommand.js'
 import { Analytics, DecisionDetail, Incidents, Predictions, WhatIf, ZonePanel } from './views/panels.jsx'
 
 const VIEWS = [['overview', LayoutDashboard], ['map', MapIcon], ['decisions', BrainCircuit], ['predictions', TrendingUp], ['whatif', FlaskConical], ['incidents', Siren], ['analytics', BarChart3]]
 const NO_MAP = ['predictions', 'analytics']
 const CHECK_AFTER = 15 // minutes
-const APPLIED_KEY = 'crowdwise_applied'
+const APPLIED_KEY = 'crowdwise_prepared' // not the old crowdwise_applied: those decisions have another shape
 const MOMENTS = ['21:00', '22:05', '23:20', '00:30', '02:40'] // the same as the demo panel of the phone app
 
 const viewFromUrl = () => {
@@ -98,13 +98,6 @@ export default function CommandCenter() {
   }, [report, applied])
   const decision = decisionId === null ? null : decisions.find((d) => d.id === decisionId) ?? decisions[0] ?? null
 
-  const measures = useMemo(() => Object.values(applied).map((a) => a.decision), [applied])
-  const planned = useMemo(() => {
-    if (!states) return null
-    return Object.fromEntries(Object.entries(states).map(([m, s]) => [m, Number(m) ? withMoves(s, measures, zones) : s]))
-  }, [states, measures, zones])
-  const movedIn = useCallback((id) => measures.flatMap((d) => d.moves ?? []).reduce((n, m) => n + (m.to === id ? m.people : 0) - (m.from === id ? m.people : 0), 0), [measures])
-
   const apply = (d) => setApplied((a) => ({ ...a, [d.id]: { decision: d, at: report.time, checkAt: plusMinutes(report.time, CHECK_AFTER) } }))
   const close = (id) => setApplied((a) => Object.fromEntries(Object.entries(a).filter(([k]) => k !== id)))
 
@@ -133,13 +126,12 @@ export default function CommandCenter() {
   const timeAt = (m) => clock(plusMinutes(report.time, m))
 
   // what the map shows in each view
-  const map = { states: planned[minutes], selected: zoneId, minutes, onMinutes: setMinutes, timeAt, raining: data.now.raining }
+  const map = { states: states[minutes], selected: zoneId, minutes, onMinutes: setMinutes, timeAt, raining: data.now.raining }
+  // arrows only for the evacuation: here the zone and the accesses where the extra crew goes
   if (withEngine && decision) {
-    map.flows = (decision.moves ?? []).map((m) => m.path)
-    map.focus = decision.moves?.length ? [decision.zone_id, ...decision.moves.map((m) => m.to)] : null
+    map.focus = decision.main_accesses?.length ? [decision.zone_id, ...decision.main_accesses] : null
     map.selected = zoneId ?? decision.zone_id
   }
-  if (minutes && measures.some((d) => d.moves?.length)) map.caption = t('cc.map.with_plan')
   if (view === 'whatif') {
     const changed = whatIf.zones && Object.fromEntries(whatIf.zones.map((z) => [z.id, z]))
     Object.assign(map, {
@@ -207,8 +199,8 @@ export default function CommandCenter() {
             <Kpis data={data} zones={zones} />
             <Engine decisions={decisions} tested={report.tested} time={report.time} standName={standName} selected={decision?.id} applied={applied} onSelect={(id) => { setDecisionId(id); setZoneId(null) }} onApply={apply} onClose={close} />
             <div className="bottom">
-              <Forecast states={planned} zones={zones} limit={5} selected={chartZone.id} onSelect={pickZone} />
-              <ZoneChart timeline={data.timeline} zone={chartZone} planned={movedIn(chartZone.id)} steps={25} />
+              <Forecast states={states} zones={zones} limit={5} selected={chartZone.id} onSelect={pickZone} />
+              <ZoneChart timeline={data.timeline} zone={chartZone} steps={25} />
               <Program program={report.program} time={report.time} limit={4} />
             </div>
           </>
@@ -220,7 +212,7 @@ export default function CommandCenter() {
             <DecisionDetail decision={decision} data={data} zones={zones} standName={standName} applied={decision && applied[decision.id]} onApply={apply} onClose={close} />
           </>
         )}
-        {view === 'predictions' && <Predictions data={data} zones={zones} states={planned} selected={zoneId} onSelect={setZoneId} moved={movedIn} />}
+        {view === 'predictions' && <Predictions data={data} zones={zones} states={states} selected={zoneId} onSelect={setZoneId} />}
         {view === 'whatif' && <WhatIf whatIf={whatIf} />}
         {view === 'incidents' && <Incidents data={data} zones={zones} decisions={decisions} incident={incident} plan={evacuation} onIncident={setIncident} onDecision={(id) => { setDecisionId(id); setZoneId(null); open('decisions') }} />}
         {view === 'analytics' && <Analytics data={data} zones={zones} applied={applied} standName={standName} />}

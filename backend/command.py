@@ -1,26 +1,22 @@
-"""Command Center: finds the problems of the next hour, tries the possible fixes and keeps the best one.
+"""Command Center: the organizer sees what comes in the next hour, why, and what to prepare.
 
-Nothing here is a fixed text or a guess of a language model. For every problem:
-  1. the predictions (prediction/) say which zone gets too full, when, and by how much
-  2. every realistic fix is simulated: who can be sent where, which show can move, which queue can be shared
-  3. the fix with the lowest cost is the recommendation; `tested` = how many were simulated
+Nothing here is a fixed text or a guess of a language model. Nobody is "moved": the app anticipates, the crew prepares.
+  1. the predictions (prediction/) say which zone gets too full, when, and how fast it fills (prepare())
+  2. from that: the time it reaches 80% and 100%, the extra crew, the accesses (graph.json) where it stands
+  3. options the organizer controls are simulated: moving a show, the free stands shown in the app, the rain
+     (`tested` = how many were simulated)
 The answers have ids and numbers only, the app writes the sentences (RO/EN).
 """
 from datetime import datetime, timedelta
 from functools import lru_cache
-from itertools import combinations
-
-import networkx as nx
+import math
 
 from . import balance, crowd, replay, routing, whatif
 
 # Assumptions (estimates, shown in the app)
-SHARES = (0.05, 0.10, 0.15)  # part of a crowd that follows the crew, the screens and the app
-MAX_WALK = 8  # minutes; nobody leaves a show for a longer walk
-TARGET = 0.78  # just under "high" (0.8)
-FREE = 0.55  # only send people to zones that stay below this
-MAX_TARGETS = 3
-GROUP = 1500  # people that can walk to one place without filling the alley
+STAFF_PER = 250  # one more person of the crew for every 250 more visitors
+FULL = 0.8  # "high" level of the contract
+MAIN_ACCESSES = 2  # the busiest neighbour zones get the extra crew
 SHOW_NOTICE = 30  # minutes; a show cannot be moved to start sooner than this
 MIN_RED_SAVED = 15  # zone-minutes; below this moving a show is not worth it
 MIN_QUEUE_SAVED = 1.0  # minutes on average
@@ -34,21 +30,6 @@ PROGRAM_AHEAD = 120  # minutes
 
 def density(counts: dict[str, int], zone_id: str) -> float:
     return counts[zone_id] / ZONES[zone_id]["capacity"]
-
-
-def walks_from(zone_id: str, counts: dict[str, int]) -> dict[str, tuple[float, list[str]]]:
-    """zone -> (minutes in this crowd, path), never through a full zone."""
-    graph = nx.Graph()
-    for e in routing.EDGES:
-        ends = e["from"], e["to"]
-        if any(z != zone_id and density(counts, z) >= 0.8 for z in ends):
-            continue
-        factor = sum(routing.crowd_factor(min(density(counts, z), 0.8)) for z in ends) / 2
-        graph.add_edge(*ends, cost=e["walk_minutes"] * factor)
-    if zone_id not in graph:
-        return {}
-    minutes, paths = nx.single_source_dijkstra(graph, zone_id, weight="cost")
-    return {z: (minutes[z], paths[z]) for z in minutes if z != zone_id}
 
 
 def event_in(zone_id: str, start: datetime, end: datetime) -> dict | None:
@@ -66,66 +47,60 @@ def program(now: datetime) -> list[dict]:
                    for e in whatif.program(day)), key=lambda e: e["start"])
 
 
-def redirect(zone_id: str, horizons: dict[int, dict[str, int]], planned: dict[str, int], now: datetime) -> dict | None:
-    """Best way to take people out of a zone that is, or will be, too full.
-    planned: people already sent to each zone by the decisions before this one."""
+def crossing(by_minutes: dict[int, float], threshold: float) -> int | None:
+    """Minutes from now when the zone reaches `threshold`: straight line between the predictions (0/15/30/60).
+    0 = already there, None = not in the next hour."""
+    points = sorted(by_minutes.items())
+    if points[0][1] >= threshold:
+        return 0
+    for (m1, d1), (m2, d2) in zip(points, points[1:]):
+        if d1 < threshold <= d2:
+            return round(m1 + (threshold - d1) / (d2 - d1) * (m2 - m1))
+    return None
+
+
+def accesses(zone_id: str, counts: dict[str, int]) -> list[dict]:
+    """The neighbour zones in shared/graph.json: the ways people come in. Busiest first."""
+    found = {}
+    for e in routing.EDGES:
+        if zone_id in (e["from"], e["to"]):
+            other = e["to"] if e["from"] == zone_id else e["from"]
+            found[other] = {"zone_id": other, "walk_minutes": e["walk_minutes"],
+                            "people_now": counts[other], "density_now": round(density(counts, other), 2)}
+    return sorted(found.values(), key=lambda a: -a["people_now"])
+
+
+def prepare(zone_id: str, horizons: dict[int, dict[str, int]], now: datetime) -> dict | None:
+    """A zone that is, or will be, too full: what comes, when, and what to prepare. Nobody is moved.
+    pace      people per minute, from now to the predicted peak
+    at_80/100 minutes until it is full / over capacity (between two predictions: a straight line)
+    staff     STAFF_PER visitors more = one more person of the crew (our assumption, shown in the app)
+    accesses  the neighbour zones in the graph, where the extra crew stands"""
+    capacity = ZONES[zone_id]["capacity"]
     by_minutes = {m: density(c, zone_id) for m, c in horizons.items()}
-    over = [m for m, d in by_minutes.items() if crowd.level(d) == "high"]
+    over = [m for m, d in sorted(by_minutes.items()) if crowd.level(d) == "high"]
     if not over:
         return None
     peak = max(by_minutes, key=by_minutes.get)
-    people, capacity = horizons[peak][zone_id], ZONES[zone_id]["capacity"]
-    walks = walks_from(zone_id, horizons[0])
-
-    room = {}  # how many more people fit, at the worst moment of the next hour
-    for z in INSIDE:
-        if z == zone_id or z not in walks or walks[z][0] > MAX_WALK:
-            continue
-        free = min(FREE * ZONES[z]["capacity"] - c[z] for c in horizons.values()) - planned.get(z, 0)
-        if free >= 50:
-            room[z] = int(free)
-    nearest = sorted(room, key=lambda z: walks[z][0] - 4 * room[z] / max(room.values()))[:6]
-
-    tested, best = 0, None
-    for share in SHARES:
-        wanted = int(min(people * share, people - TARGET * capacity))
-        if wanted < 20:
-            continue
-        for n in range(1, MAX_TARGETS + 1):
-            for targets in combinations(nearest, n):
-                tested += 1
-                space = sum(room[z] for z in targets)
-                sent = {z: min(room[z], round(wanted * room[z] / space)) for z in targets}
-                after = people - sum(sent.values())
-                cost = (max(after / capacity - TARGET, 0) * 100  # still too full
-                        + sum(p * walks[z][0] for z, p in sent.items()) / max(sum(sent.values()), 1)  # long walk
-                        + n  # more places = more crew
-                        + sum(max(p - GROUP, 0) for p in sent.values()) / 200  # a full alley
-                        + 20 * max((horizons[peak][z] + planned.get(z, 0) + p) / ZONES[z]["capacity"] for z, p in sent.items()))
-                if best is None or cost < best[0]:
-                    best = cost, sent
-    moves = []
-    for z, p in sorted(best[1].items() if best else [], key=lambda t: -t[1]):
-        p = round(p, -1)
-        if p <= 0:
-            continue
-        before = density(horizons[peak], z)
-        moves.append({"from": zone_id, "to": z, "people": p, "walk_minutes": max(1, round(walks[z][0])), "path": walks[z][1],
-                      "density_before": round(before, 2), "density_after": round(before + p / ZONES[z]["capacity"], 2)})
-    after = (people - sum(m["people"] for m in moves)) / capacity
-    growing = by_minutes[peak] - by_minutes[0] >= 0.05
-    neighbours = sorted({b if a == zone_id else a for a, b in ((e["from"], e["to"]) for e in routing.EDGES) if zone_id in (a, b)},
-                        key=lambda z: -horizons[0][z])
+    people_now, people_peak = horizons[0][zone_id], horizons[peak][zone_id]
+    pace = (people_peak - people_now) / peak if peak else 0.0
+    extra = max(people_peak - people_now, people_peak - FULL * capacity, 0)
+    at_100 = crossing(by_minutes, 1.0)
+    roads = accesses(zone_id, horizons[0])
     return {
-        "id": f"redirect-{zone_id}", "kind": "redirect", "zone_id": zone_id,
+        "id": f"prepare-{zone_id}", "kind": "prepare", "zone_id": zone_id,
         "severity": "high" if by_minutes[peak] >= 1 or 0 in over else "medium",
         "in_minutes": over[0], "peak_in": peak,
-        "density_now": round(by_minutes[0], 2), "density_peak": round(by_minutes[peak], 2), "density_after": round(after, 2),
-        "people_over": max(round(people - 0.8 * capacity), 0),
+        "density_now": round(by_minutes[0], 2), "density_peak": round(by_minutes[peak], 2),
+        "people_now": people_now, "people_peak": people_peak, "capacity": capacity,
+        "pace": round(pace, 1),
+        "at_80": crossing(by_minutes, FULL), "at_100": at_100,
+        "extra_people": round(extra), "staff_per": STAFF_PER, "staff": math.ceil(extra / STAFF_PER),
+        "accesses": roads, "main_accesses": [a["zone_id"] for a in roads[:MAIN_ACCESSES]],
+        # over capacity in the next hour: prepare the controlled access for that moment
+        "controlled_access_in": at_100,
         "event": event_in(zone_id, now, now + timedelta(minutes=max(peak, 15))),
-        # full and still growing: also stop the people who come in from the two busiest neighbours
-        "hold_from": neighbours[:2] if growing and by_minutes[peak] >= 1 else [],
-        "moves": moves, "tested": tested,
+        "tested": 0,
     }
 
 
@@ -191,7 +166,7 @@ SEVERITY = {"high": 0, "medium": 1, "opportunity": 2}
 
 
 def decide(now: datetime) -> list[dict]:
-    """Most urgent first. Each decision counts the people already sent somewhere by the ones before it."""
+    """Most urgent first."""
     rain = crowd.rain_forecast(now)
     # not crowd.predictions(): its cache can be a few minutes old, and _report() keeps this answer for 5 minutes
     current, dry = crowd.counts_at(now), crowd.predict_all(now)
@@ -201,12 +176,7 @@ def decide(now: datetime) -> list[dict]:
     def urgency(z):
         return -max(max(density(c, z) - 0.8, 0) * ZONES[z]["capacity"] / (1 + m / 30) for m, c in horizons.items())
 
-    decisions, planned = [], {}
-    for z in sorted(INSIDE, key=urgency):
-        if d := redirect(z, horizons, planned, now):
-            decisions.append(d)
-            for m in d["moves"]:
-                planned[m["to"]] = planned.get(m["to"], 0) + m["people"]
+    decisions = [d for z in sorted(INSIDE, key=urgency) if (d := prepare(z, horizons, now))]
     decisions += filter(None, (share_queues(now, current), prepare_for_rain(now, rain, dry, predicted), move_a_show(now)))
     return sorted(decisions, key=lambda d: SEVERITY[d["severity"]])  # stable: keeps the urgency inside a level
 
@@ -233,7 +203,7 @@ def report(now: datetime) -> dict:
         "raining": crowd.is_raining(now, rain), "rain": rain and {"start": rain[0], "end": rain[1]},
         "program": [{k: e[k] for k in ("zone_id", "name", "start", "end")} for e in program(now)
                     if e["end"] > now.isoformat() and e["start"] <= until.isoformat()],
-        "assumptions": {"max_share": SHARES[-1], "max_walk": MAX_WALK},
+        "assumptions": {"staff_per": STAFF_PER, "full": FULL},
         **_report(step, showers),
     }
 

@@ -49,7 +49,7 @@ Then open http://localhost:8000/docs. Settings and tests: [backend/README.md](ba
 
 Run the frontend with `cd frontend && npm install && npm run dev`. The Command Center always needs the server; the phone app starts with mock data (see `frontend/src/api.js`).
 
-The Command Center (`frontend/src/desktop/`) shows the problems of the next hour and the best fix for each. The fixes come from `backend/command.py`: it simulates the realistic options (who can be sent where, which show can move, how to share the queues) and keeps the best one.
+The Command Center (`frontend/src/desktop/`) shows what comes in the next hour, why, and what to prepare. We do not move people: we anticipate, the crew prepares. For every zone that gets too full, `backend/command.py` computes from the predictions how fast it fills (people per minute), when it reaches 80% and 100%, how much extra crew it needs (our assumption: 1 person for every 250 more visitors) and the accesses from the park graph where that crew goes. The formulas are shown in the app. It also simulates the options the organizer controls: moving a show, the rain, and the quieter stands the phone app shows (people choose).
 
 **Publish:** `npx vercel --prod` from the repo root, on an up to date `main`. The settings are in `vercel.json`.
 

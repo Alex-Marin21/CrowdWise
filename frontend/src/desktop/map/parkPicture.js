@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { FOV, GROUND_Y, HOME, LEVELS, PEOPLE_PER_DOT, placeCamera, toWorld } from './space.js'
 
-// The map for browsers without WebGL: a picture of the same 3D scene (public/command-night.jpg, taken from
-// HOME by bake.js) with the people and the arrows drawn on top. Same functions as nightScene.js.
+// The map for browsers without WebGL: a picture of the same 3D scene (public/command-map.jpg, taken from
+// HOME by bake.js) with the people and the arrows drawn on top. Same functions as parkScene.js.
 const PICTURE = { w: 2400, h: 1350 }
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -19,17 +19,24 @@ function sprite(color, hard) {
   const ctx = c.getContext('2d')
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
   g.addColorStop(0, color)
-  if (hard) g.addColorStop(0.4, color)
-  g.addColorStop(hard ? 0.55 : 0.35, `${color}66`)
-  g.addColorStop(1, `${color}00`)
+  if (hard) {
+    // a person: white edge, like in parkScene.js
+    g.addColorStop(0.58, color)
+    g.addColorStop(0.72, '#ffffff')
+    g.addColorStop(0.88, '#ffffff')
+    g.addColorStop(1, '#ffffff00')
+  } else {
+    g.addColorStop(0.35, `${color}66`)
+    g.addColorStop(1, `${color}00`)
+  }
   ctx.fillStyle = g
   ctx.fillRect(0, 0, 64, 64)
   return c
 }
 
-export async function createNightPicture(canvas, zones, spots) {
+export async function createParkPicture(canvas, zones, spots) {
   const ctx = canvas.getContext('2d')
-  const picture = await loadImage('/command-night.jpg')
+  const picture = await loadImage('/command-map.jpg')
   const camera = new THREE.PerspectiveCamera(FOV, PICTURE.w / PICTURE.h, 1, 700)
   camera.updateProjectionMatrix()
   placeCamera(camera, HOME)
@@ -110,7 +117,7 @@ export async function createNightPicture(canvas, zones, spots) {
       ctx.scale(fit.k, fit.k)
       ctx.globalAlpha = 1
       ctx.drawImage(picture, 0, 0, PICTURE.w, PICTURE.h)
-      ctx.globalCompositeOperation = 'screen'
+      ctx.globalCompositeOperation = 'multiply'
       for (const p of places) {
         ctx.globalAlpha = Math.min(p.density, 1) * 0.5 * (p.faded ? 0.55 : 1)
         ctx.drawImage(glow[p.level], p.middle[0] - p.size / 2, p.middle[1] - p.size / 4, p.size, p.size / 2)
@@ -131,7 +138,7 @@ export async function createNightPicture(canvas, zones, spots) {
         const path = new Path2D()
         line.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)))
         ctx.setLineDash([])
-        ctx.strokeStyle = 'rgba(158,115,255,.55)'
+        ctx.strokeStyle = 'rgba(109,40,217,.8)'
         ctx.lineWidth = flows.length > 6 ? 10 : 17
         ctx.stroke(path)
         ctx.setLineDash([12, 26])
@@ -143,7 +150,7 @@ export async function createNightPicture(canvas, zones, spots) {
       ctx.setLineDash([])
       ctx.restore()
       if (raining) {
-        ctx.strokeStyle = 'rgba(170,190,255,.28)'
+        ctx.strokeStyle = 'rgba(70,90,125,.3)'
         ctx.lineWidth = 1
         ctx.beginPath()
         for (let i = 0; i < 260; i++) {

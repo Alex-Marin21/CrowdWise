@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import crowd, replay
+from backend import crowd, replay, routing
 from backend.main import app
 
 client = TestClient(app, raise_server_exceptions=False)
@@ -385,27 +385,34 @@ def decisions_at(monkeypatch, iso):
     return res.json()
 
 
-def test_command_sends_people_out_of_a_full_arena(monkeypatch):
+def test_command_prepares_a_full_arena(monkeypatch):
     body = decisions_at(monkeypatch, "2026-07-17T22:30:00")
-    arena = next(d for d in body["decisions"] if d["id"] == "redirect-nibiru_arena")
+    arena = next(d for d in body["decisions"] if d["id"] == "prepare-nibiru_arena")
     assert arena["severity"] == "high" and arena["event"]["name"] == "Ozuna"
-    assert arena["density_after"] < arena["density_peak"]
-    assert arena["tested"] > 10 and body["tested"] >= arena["tested"]
+    assert arena["at_80"] == 0 and arena["controlled_access_in"] == 0  # already over capacity
+    assert arena["staff"] == -(-arena["extra_people"] // arena["staff_per"]) > 0
+    neighbours = {e["to"] if e["from"] == "nibiru_arena" else e["from"] for e in routing.EDGES if "nibiru_arena" in (e["from"], e["to"])}
+    assert {a["zone_id"] for a in arena["accesses"]} == neighbours
+    assert arena["main_accesses"] == [a["zone_id"] for a in arena["accesses"][:2]]
 
 
-def test_command_never_fills_another_zone(monkeypatch):
-    """All decisions together: nobody is sent to a zone that gets busy because of it."""
+def test_command_moves_nobody(monkeypatch):
+    """The organizer is told what comes and what to prepare: no decision sends people anywhere."""
     for iso in ("2026-07-17T20:30:00", "2026-07-17T22:30:00", "2026-07-18T00:30:00"):
-        sent = {}
         for d in decisions_at(monkeypatch, iso)["decisions"]:
-            for m in d.get("moves", []):
-                assert m["path"][0] == d["zone_id"] and m["path"][-1] == m["to"] and m["people"] > 0
-                sent[m["to"]] = sent.get(m["to"], 0) + m["people"]
-        now = datetime.fromisoformat(iso)
-        for zone_id, people in sent.items():
-            capacity = next(z["capacity"] for z in crowd.ZONES if z["id"] == zone_id)
-            for m in crowd.MINUTES_AHEAD:
-                assert (replay.counts_at(now + timedelta(minutes=m))[zone_id] + people) / capacity < 0.56
+            assert "moves" not in d and "hold_from" not in d
+            if d["kind"] == "prepare":
+                assert d["density_peak"] >= 0.8 and d["peak_in"] in (0, 15, 30, 60)
+                if d["at_80"] is not None and d["at_100"] is not None:
+                    assert d["at_80"] <= d["at_100"]
+
+
+def test_crossing_times():
+    from backend import command
+
+    assert command.crossing({0: 0.5, 15: 0.7, 30: 0.9, 60: 1.0}, 0.8) == 23  # halfway between 15 and 30
+    assert command.crossing({0: 0.85, 15: 0.9, 30: 0.9, 60: 0.9}, 0.8) == 0
+    assert command.crossing({0: 0.5, 15: 0.6, 30: 0.7, 60: 0.79}, 0.8) is None
 
 
 def test_command_is_quiet_when_the_park_is_empty(monkeypatch):

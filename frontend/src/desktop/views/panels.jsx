@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Siren, TriangleAlert, X } from 'lucide-react'
 import { HORIZONS } from '../useCommand.js'
-import { clock, describe, useText } from '../text.js'
+import { clock, describe, plusMinutes, useText } from '../text.js'
 import { LineChart, Sparkline, useWidth } from '../ui/charts.jsx'
 import { Plan, Severity } from '../ui/Engine.jsx'
 import { Cell, ZoneChart } from '../ui/parts.jsx'
@@ -36,28 +36,34 @@ export function ZonePanel({ zone, data, standName, onClose }) {
 }
 
 // ---------------------------------------------------------------- AI decisions: how the answer was found
-export function DecisionDetail({ decision, data, zones, standName, applied, moved, onApply, onClose }) {
+export function DecisionDetail({ decision, data, zones, standName, applied, onApply, onClose }) {
   const text = useText()
   const { t, zone: name, number, percent } = text
   const { report, timeline } = data
   if (!decision) return <section className="panel side"><div className="empty"><p>{t('cc.detail.pick')}</p></div></section>
   const d = describe(decision, text, report.time, standName)
   const zone = zones.find((z) => z.id === decision.zone_id)
+  const at = (min) => (min === null ? t('cc.f.not_in_hour') : min === 0 ? t('cc.f.already') : t('cc.f.at', { time: clock(plusMinutes(report.time, min)), min }))
   return (
     <section className="panel side detail">
       <header><h2>{d.title}</h2><Severity level={decision.severity} /></header>
       <Plan decision={decision} time={report.time} standName={standName} applied={applied} onApply={onApply} onClose={onClose} />
       <h3>{t('cc.detail.how')}</h3>
-      <p className="muted">{t(`cc.detail.how_${decision.kind}`, { n: number(decision.tested), share: percent(report.assumptions.max_share), walk: report.assumptions.max_walk, app: percent(decision.app_share ?? 0) })}</p>
-      {decision.kind === 'redirect' && (
+      <p className="muted">{t(`cc.detail.how_${decision.kind}`, { n: number(decision.tested), staff: number(report.assumptions.staff_per), app: percent(decision.app_share ?? 0) })}</p>
+      {decision.kind === 'prepare' && (
         <>
-          {decision.moves.length > 0 && (
-            <table className="small">
-              <thead><tr><th>{t('cc.detail.to')}</th><th>{t('cc.zone.people')}</th><th>{t('cc.detail.walk')}</th><th>{t('cc.detail.after')}</th></tr></thead>
-              <tbody>{decision.moves.map((m) => <tr key={m.to}><th>{name(m.to)}</th><td>{number(m.people)}</td><td>{t('cc.min', { n: m.walk_minutes })}</td><td>{percent(m.density_before)} → {percent(m.density_after)}</td></tr>)}</tbody>
-            </table>
-          )}
-          <ZoneChart timeline={timeline} zone={zone} planned={moved ?? -decision.moves.reduce((n, m) => n + m.people, 0)} steps={13} />
+          <dl className="facts formulas">
+            <div><dt>{t('cc.f.pace')}</dt><dd>{decision.peak_in ? t('cc.f.pace_calc', { peak: number(decision.people_peak), now: number(decision.people_now), min: decision.peak_in, pace: number(decision.pace, 1) }) : t('cc.f.pace_flat')}</dd></div>
+            <div><dt>{t('cc.f.at80')}</dt><dd>{at(decision.at_80)}</dd></div>
+            <div><dt>{t('cc.f.at100')}</dt><dd>{at(decision.at_100)}</dd></div>
+            <div><dt>{t('cc.f.staff')}</dt><dd>{t('cc.f.staff_calc', { extra: number(decision.extra_people), per: number(decision.staff_per), n: number(decision.staff) })}<small>{t('cc.f.extra')}</small></dd></div>
+          </dl>
+          <h3>{t('cc.detail.accesses')}</h3>
+          <table className="small">
+            <thead><tr><th>{t('cc.zone')}</th><th>{t('cc.detail.walk')}</th><th>{t('cc.detail.people_now')}</th><th>{t('cc.detail.after')}</th></tr></thead>
+            <tbody>{decision.accesses.map((a) => <tr key={a.zone_id} className={decision.main_accesses.includes(a.zone_id) ? 'is-selected' : ''}><th>{name(a.zone_id)}{decision.main_accesses.includes(a.zone_id) && <small> · {t('cc.detail.access_main')}</small>}</th><td>{t('cc.min', { n: a.walk_minutes })}</td><td>{number(a.people_now)}</td><td>{percent(a.density_now)}</td></tr>)}</tbody>
+          </table>
+          <ZoneChart timeline={timeline} zone={zone} steps={13} />
         </>
       )}
       {decision.kind === 'show' && (
@@ -68,8 +74,8 @@ export function DecisionDetail({ decision, data, zones, standName, applied, move
       )}
       {decision.kind === 'queues' && (
         <table className="small">
-          <thead><tr><th>{t('cc.detail.from')}</th><th>{t('cc.detail.to')}</th><th>{t('cc.zone.people')}</th></tr></thead>
-          <tbody>{decision.tips.map((x) => <tr key={x.from_stand_id + x.stand_id}><th>{standName(x.from_stand_id)}</th><td>{standName(x.stand_id)}</td><td>{x.people}</td></tr>)}</tbody>
+          <thead><tr><th>{t('cc.detail.from')}</th><th>{t('cc.detail.to')}</th></tr></thead>
+          <tbody>{decision.tips.map((x) => <tr key={x.from_stand_id + x.stand_id}><th>{standName(x.from_stand_id)}</th><td>{standName(x.stand_id)}</td></tr>)}</tbody>
         </table>
       )}
     </section>
@@ -80,7 +86,7 @@ export function DecisionDetail({ decision, data, zones, standName, applied, move
 // Measured on evenings the model did not see: prediction/README.md (average error in people per zone).
 const ACCURACY = [[15, 102, 175], [30, 133, 288], [60, 159, 475]]
 
-export function Predictions({ data, zones, states, selected, onSelect, moved }) {
+export function Predictions({ data, zones, states, selected, onSelect }) {
   const { t, zone: name, number } = useText()
   const peak = (id) => Math.max(...HORIZONS.map((m) => states[m][id].density))
   const rows = [...zones].sort((a, b) => peak(b.id) - peak(a.id))
@@ -102,7 +108,7 @@ export function Predictions({ data, zones, states, selected, onSelect, moved }) 
           </tbody>
         </table>
       </section>
-      <ZoneChart timeline={timeline} zone={zone} planned={moved(zone.id)} steps={49} />
+      <ZoneChart timeline={timeline} zone={zone} steps={49} />
       <section className="panel accuracy">
         <header><h2>{t('cc.pred.accuracy')}</h2></header>
         <p className="muted">{t('cc.pred.accuracy_sub')}</p>
@@ -228,7 +234,7 @@ export function Incidents({ data, zones, decisions, incident, plan, onIncident, 
       {alerts.length === 0 && <p className="muted">{t('alerts.empty')}</p>}
       <ul className="alert-list">
         {alerts.map((a) => {
-          const decision = decisions.find((d) => d.kind === 'redirect' && d.zone_id === a.zone_id)
+          const decision = decisions.find((d) => d.kind === 'prepare' && d.zone_id === a.zone_id)
           return (
             <li key={a.zone_id + a.type} className={a.in_minutes ? 'is-medium' : 'is-high'}>
               <TriangleAlert size={17} />
