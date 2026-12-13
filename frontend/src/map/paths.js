@@ -36,6 +36,7 @@ export const EXTRA_ALLEYS = [
   [[955, 461], [1050, 463], [1136, 460], [1136, 435]], // along the top of the big lawn, under the courts
   [[1128, 345], [1240, 346], [1290, 347], [1424, 378]], // north promenade, in front of the top row of containers
   [[1240, 391], [1240, 346]], // from the courts up to the north promenade
+  [[1243, 462], [1238, 545], [1238, 618], [1250, 683], [1298, 683]], // along the pink strip (J): food corner down to the Arena alley
 ]
 
 // Side paths to places that are far from the walkways (stand id -> path, ends at the door).

@@ -1,5 +1,6 @@
 // The ONLY place in the app that talks to the server (see shared/contract.md).
-// Flip USE_MOCK to false when Alex's FastAPI runs on localhost:8000.
+// VITE_LIVE=1 (the Vercel build, see vercel.json) = real data from the server of the same site.
+// Without it: mocks. Flip USE_MOCK to false when Alex's FastAPI runs on localhost:8000.
 import zonesFile from '@shared/zones.json'
 import standsFile from '@shared/stands.json'
 import graphMock from '@shared/graph.json'
@@ -10,8 +11,9 @@ import state60 from '@shared/mock_state_60.json'
 import routeMock from '@shared/mock_route.json'
 import { evacuationPlan } from './evacuation.js'
 
-export const USE_MOCK = true
-export const API_BASE = 'http://localhost:8000'
+const LIVE = Boolean(import.meta.env.VITE_LIVE)
+export const USE_MOCK = !LIVE
+export const API_BASE = LIVE ? '' : 'http://localhost:8000'
 export const MINUTES_AHEAD = [0, 15, 30, 60]
 
 export class ApiError extends Error {
@@ -21,10 +23,37 @@ export class ApiError extends Error {
   }
 }
 
+// Hidden demo panel (DemoPanel.jsx): moves the clock and the rain, only for this browser tab.
+// { offset: simulated seconds, rain: undefined | 'off' | ISO time it starts }
+const DEMO_KEY = 'crowdwise_demo'
+const loadDemo = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(DEMO_KEY)) ?? { offset: 0 }
+  } catch {
+    return { offset: 0 }
+  }
+}
+let demo = loadDemo()
+export const getDemo = () => demo
+export function setDemo(next) {
+  demo = next
+  try {
+    sessionStorage.setItem(DEMO_KEY, JSON.stringify(next))
+  } catch {
+    /* storage not available: lost on refresh */
+  }
+}
+function withDemo(path) {
+  const q = new URLSearchParams()
+  if (demo.offset) q.set('demo_offset', demo.offset)
+  if (demo.rain) q.set('demo_rain', demo.rain)
+  return q.size ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path
+}
+
 async function get(path) {
   let res
   try {
-    res = await fetch(API_BASE + path)
+    res = await fetch(API_BASE + withDemo(path))
   } catch {
     throw new ApiError('offline', 'Server not reachable')
   }
@@ -88,6 +117,13 @@ export function getEvacuation(incidentZone, minutesAhead = 0) {
     getState(minutesAhead).then((s) => localEvacuation(s, incidentZone, minutesAhead)),
   )
 }
+
+// GET /api/balance (PROPOSAL, not in the contract yet): the queues now / same tip for all / CrowdWise.
+export const getBalance = () => get('/api/balance')
+
+// PROPOSAL: shows that can still be moved + what happens with a moved show or a closed gate.
+export const getWhatIfShows = () => get('/api/whatif/shows')
+export const getWhatIf = (change) => get(`/api/whatif?${new URLSearchParams(change)}`)
 
 // ---------------------------------------------------------------------------
 // Mock-only stand-in for the backend router, so the demo works with no server.

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from http import HTTPStatus
 
 import networkx as nx
-from fastapi import FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -11,7 +11,21 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import crowd, replay, routing
 
-app = FastAPI(title="CrowdWise AI")
+
+async def demo_panel(demo_offset: int = Query(0, ge=-10**9, le=10**9), demo_rain: str | None = None):
+    """The hidden demo panel moves the clock and the rain, only for the phone that sends these.
+    async: so the endpoint, which runs in a worker thread, gets a copy of these values."""
+    if demo_rain not in (None, "off"):
+        try:
+            if datetime.fromisoformat(demo_rain).tzinfo:
+                raise ValueError
+        except ValueError:
+            raise ApiError(400, "invalid_demo", "demo_rain must be 'off' or a local time like 2026-07-17T23:20:00")
+    replay.demo_offset.set(demo_offset)
+    crowd.demo_rain.set(demo_rain)
+
+
+app = FastAPI(title="CrowdWise AI", dependencies=[Depends(demo_panel)])
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -37,6 +51,8 @@ def on_validation_error(request: Request, e: RequestValidationError):
         return invalid_minutes_ahead()
     if first["loc"][-1] in ("rain_start", "rain_end"):
         return invalid_rain()
+    if first["loc"][-1] == "demo_offset":
+        return error(400, "invalid_demo", "demo_offset must be a number of seconds")
     return error(400, "missing_parameter", f"Missing parameter '{first['loc'][-1]}'")
 
 
@@ -93,6 +109,15 @@ def state(minutes_ahead: int = 0, rain_start: datetime | None = None, rain_end: 
     return crowd.get_state(minutes_ahead, (rain_start.isoformat(), rain_end.isoformat()))
 
 
+def counts_in(now: datetime, minutes_ahead: int) -> dict[str, int]:
+    return crowd.predictions(now, crowd.rain_forecast(now))[minutes_ahead] if minutes_ahead else crowd.counts_at(now)
+
+
+def density_in(now: datetime, minutes_ahead: int) -> dict[str, float]:
+    counts = counts_in(now, minutes_ahead)
+    return {z["id"]: counts[z["id"]] / z["capacity"] for z in crowd.ZONES}
+
+
 @app.get("/api/evacuation")
 def evacuation(incident_zone: str | None = None, minutes_ahead: int = 0):
     """Which gate each zone should use, the route (around the incident zone) and how long it takes."""
@@ -103,9 +128,68 @@ def evacuation(incident_zone: str | None = None, minutes_ahead: int = 0):
     from prediction.evacuation import evacuation_plan  # here: a broken module must not stop the server
 
     now = replay.clock.now()
-    counts = crowd.predictions(now, crowd.rain_forecast(now))[minutes_ahead] if minutes_ahead else crowd.counts_at(now)
+    counts = counts_in(now, minutes_ahead)
     return {"time": (now + timedelta(minutes=minutes_ahead)).isoformat(), "minutes_ahead": minutes_ahead,
             **evacuation_plan(counts, incident_zone)}
+
+
+@app.get("/api/balance")
+def balance():
+    """The queues now, if everyone gets the same tip, and if CrowdWise spreads the people (balance.py)."""
+    from .balance import balance as spread  # here: balance.py is a demo extra, the server starts without it
+
+    now = replay.clock.now()
+    return {"time": now.isoformat(), **spread(density_in(now, 0))}
+
+
+@app.get("/api/command")
+def command_center():
+    """Desktop Command Center: the problems of the next hour and the best fix found for each (command.py)."""
+    from . import command  # here, like balance.py: the server starts without it
+
+    return command.report(replay.clock.now())
+
+
+@app.get("/api/command/timeline")
+def command_timeline():
+    """People per zone since opening time and the predictions, for the charts of the Command Center."""
+    from . import command
+
+    return command.timeline(replay.clock.now())
+
+
+def whatif_time(at: datetime | None) -> datetime:
+    now = at or replay.clock.now()
+    if now.tzinfo or not crowd.counts_at(now):
+        raise ApiError(400, "invalid_time", "at must be a local time when the park is open, like 2026-07-17T23:20:00")
+    return now
+
+
+@app.get("/api/whatif/shows")
+def whatif_shows():
+    """The shows of this evening that the organizer can still move. `time` goes back as `at` in /api/whatif."""
+    from . import whatif
+
+    now = replay.clock.now()
+    return {"time": now.isoformat(), "shows": whatif.shows(now)}
+
+
+@app.get("/api/whatif")
+def what_if(show: str | None = None, shift: int = 0, close_gate: str | None = None, at: datetime | None = None):
+    """The rest of the evening with the program and with one change: a moved show or a closed gate."""
+    from . import whatif
+
+    now = whatif_time(at)
+    if close_gate is not None:
+        if close_gate not in whatif.GATES:
+            raise ApiError(404, "unknown_gate", f"Gate '{close_gate}' does not exist")
+        return whatif.close_gate(now, close_gate)
+    option = next((s for s in whatif.shows(now) if s["id"] == show), None)
+    if option is None:
+        raise ApiError(404, "unknown_show", f"Show '{show}' cannot be moved")
+    if shift not in option["shifts"]:
+        raise ApiError(400, "invalid_shift", f"shift must be one of {option['shifts']}")
+    return whatif.move_show(now, show, shift)
 
 
 @app.get("/api/route")

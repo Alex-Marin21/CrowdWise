@@ -13,6 +13,7 @@ import { standCodes } from './standCodes.js'
 import { SIDE_PATHS, aroundFountains, endAtStand, walkLine } from './paths.js'
 import { freeCenter, uiInsets } from './layout.js'
 import './map.css'
+import { Navigation, X } from 'lucide-react'
 
 // Official map image is 1920 x 1008 px (contract section 4)
 const W = 1920
@@ -31,6 +32,7 @@ const ROUTE_COLOR = '#d6158c' // NIBIRU pink
 const EVAC_COLOR = '#16a34a' // evacuation: your way out (same green as EvacuationLayer)
 const USE_OFFICIAL_MAP = false // true = official NIBIRU image, false = our drawn map (BaseMap.jsx)
 const NAMED_PINS = 6 // stand names shown only for the fastest ones (+ selected), like the design
+const MAX_FLOWS = 30 // biggest ones, so the map stays readable
 const TRIES_3D = 4 // then navigation stays on the flat map
 const START_ZOOM = 0 // zoom when the app opens
 const GROUP_BELOW = -0.25 // zoomed out more than this → one pin per zone instead of every stand
@@ -78,21 +80,26 @@ function CenterOnYou({ home, navigating, previewing }) {
 
 // Route preview (before "Take me"): move the map so the whole route is visible
 // in the free part of the screen. Again when the screen size changes (rotation).
-function FitPreview({ line }) {
+function FitPreview({ line, top }) {
   const map = useMap()
   const key = line ? JSON.stringify(line) : null
   useEffect(() => {
     if (!line || line.length < 2) return
+    // a high sheet needs the map pushed up past its edge (the edge is under the sheet)
+    if (top) map.setMaxBounds(null)
     const fit = (animate) => {
       const i = uiInsets()
-      const opts = { paddingTopLeft: [i.left, i.top], paddingBottomRight: [i.right, i.bottom], maxZoom: 0.75 }
+      const opts = { paddingTopLeft: [i.left, top ?? i.top], paddingBottomRight: [i.right, i.bottom], maxZoom: 0.75 }
       if (animate) map.flyToBounds(L.latLngBounds(line), { ...opts, duration: 0.6 })
       else map.fitBounds(L.latLngBounds(line), { ...opts, animate: false })
     }
     fit(true)
     const onResize = () => fit(false)
     map.on('resize', onResize)
-    return () => map.off('resize', onResize)
+    return () => {
+      map.off('resize', onResize)
+      if (top) map.setMaxBounds(MAX_BOUNDS)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return null
@@ -172,6 +179,7 @@ const DestinationPin = ({ name }) => (
 
 // Default texts until Maria's i18n is plugged in through the `t` prop.
 const DEFAULT_TEXT = { 'status.you': 'You', 'nav.avoided_label': 'Full · avoided', 'map.destination': 'destination', 'nav.recenter': 'Re-center', 'nav.loading_3d': 'Loading 3D…', 'nav.retry_3d': 'No 3D · try again', 'evac.take_me': 'Take me to the exit', 'evac.stop': 'Stop', 'evac.exit': 'EXIT' }
+const standSpot = (s) => SIDE_PATHS[s.id]?.at(-1) ?? [s.x, s.y] // where its pin is
 const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
 
 /**
@@ -184,6 +192,9 @@ const shortName = (zone) => zone.name.split(/ \(| \+ /)[0]
  *  route                – GET /api/route (draws `path` along the walkways in paths.js, marks `avoided`)
  *  preview              – true: only show the route (dashed, no camera); false: navigate it
  *  evacuation           – GET /api/evacuation plan (useEvacuation): shows the way out, gates, incident
+ *  flows, flowColor     – GET /api/balance tips: who is sent from which queue to which (lines between stands)
+ *  frame                – [[x, y], [x, y]] part of the map to keep on screen (the search bar is hidden then)
+ *  zoneNotes            – { zoneId: { text, alert } } shown next to the zone name
  *  onZoneClick(id), onStandClick(id)
  *  t(key)               – optional translate function from the UI
  *                         (zones.<id>, status.you, nav.avoided_label, nav.recenter, map.destination)
@@ -201,6 +212,10 @@ export default function MapView({
   t,
   preview = false,
   evacuation = null,
+  flows = null,
+  flowColor = ROUTE_COLOR,
+  frame = null,
+  zoneNotes = null,
 }) {
   const [zoom, setZoom] = useState(START_ZOOM)
   const [following, setFollowing] = useState(true) // navigation camera behind "You"
@@ -234,7 +249,7 @@ export default function MapView({
   const pins =
     category === 'stages'
       ? []
-      : category === 'all'
+      : category === 'all' && !flows
         ? // "All": every stand that has a place on the map; no queue estimate → grey "•"
           stands
             .filter((s) => s.x != null)
@@ -244,13 +259,13 @@ export default function MapView({
                 : { stand_id: s.id, zone_id: s.zone_id, wait_minutes: '•', queue_level: 'none', stand: s },
             )
         : (state?.queues ?? [])
-            .filter((q) => q.category === category && standById[q.stand_id]?.x != null)
+            .filter((q) => (flows || q.category === category) && standById[q.stand_id]?.x != null)
             .map((q) => ({ ...q, stand: standById[q.stand_id] }))
   const named = new Set(
     pins
       .filter((p) => typeof p.wait_minutes === 'number')
-      .sort((a, b) => a.wait_minutes - b.wait_minutes)
-      .slice(0, NAMED_PINS)
+      .sort((a, b) => (flows ? b.wait_minutes - a.wait_minutes : a.wait_minutes - b.wait_minutes)) // comparing: name the longest
+      .slice(0, flows ? 3 : NAMED_PINS)
       .map((p) => p.stand_id),
   )
 
@@ -260,7 +275,7 @@ export default function MapView({
   }
 
   // zoomed out (and nothing selected): group the stands per zone
-  const grouped = zoom < GROUP_BELOW && !selected
+  const grouped = zoom < GROUP_BELOW && !selected && !flows
   const groups = Object.values(
     pins.reduce((acc, p) => {
       const g = (acc[p.zone_id] ??= { zone: zoneById[p.zone_id], min: Infinity, count: 0, level: 'none' })
@@ -289,7 +304,7 @@ export default function MapView({
   const navColor = evacNavOn ? EVAC_COLOR : ROUTE_COLOR
   const previewLine = !evacNavOn && preview && points?.length > 1 ? points.map(toLatLng) : null
   const previewing = useRef(false)
-  previewing.current = !!previewLine || !!evacuation
+  previewing.current = !!previewLine || !!evacuation || !!frame
   // The server always routes from the start zone, so keep the first line while you walk:
   // a new one (reloaded every 10 s) could pull "You" to another alley.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -359,8 +374,8 @@ export default function MapView({
         {/* background: our drawn map, or the official image (washed out, see .base-map in map.css) */}
         {USE_OFFICIAL_MAP ? <ImageOverlay url="/harta.jpg" bounds={bounds} className="base-map" /> : <BaseMap zones={zones} />}
 
-        {/* crowd heat: one soft blob per zone, colored by the server's level */}
-        <SVGOverlay bounds={bounds} interactive attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
+        {/* crowd heat: one soft blob per zone, colored by the server's level (decoration only: taps go through) */}
+        <SVGOverlay bounds={bounds} attributes={{ viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }}>
           <defs>
             {Object.entries(GRADIENTS).map(([lvl, [color, alpha]]) => (
               <radialGradient key={lvl} id={`heat-${lvl}`}>
@@ -380,8 +395,7 @@ export default function MapView({
                 cy={z.y}
                 r={heatRadius(z, zs.density)}
                 fill={`url(#heat-${zs.level})`}
-                style={{ cursor: 'pointer', transition: 'r .6s' }}
-                onClick={() => onZoneClick?.(zs.id)}
+                style={{ transition: 'r .6s', pointerEvents: 'none' }}
               />
             )
           })}
@@ -393,11 +407,12 @@ export default function MapView({
           .map((z) => {
             const avoided = route?.avoided?.includes(z.id)
             const isStage = category === 'stages' && z.type === 'stage'
-            const cls = avoided ? 'avoided' : isStage ? 'stage' : grouped ? 'hidden' : ''
-            const label = avoided ? `⚠ ${text('nav.avoided_label')}` : zoneName(z)
+            const note = zoneNotes?.[z.id]
+            const cls = avoided || note?.alert ? 'avoided' : isStage || note ? 'stage' : grouped ? 'hidden' : ''
+            const label = avoided ? `⚠ ${text('nav.avoided_label')}` : note ? `${zoneName(z)} ${note.text}` : zoneName(z)
             return (
               <Marker
-                key={`lbl-${z.id}-${cls}`}
+                key={`lbl-${z.id}-${cls}-${note?.text ?? ''}`}
                 position={toLatLng([z.x, avoided ? z.y : z.y + (z.id === meZone ? 52 : 34)])}
                 zIndexOffset={avoided ? 1500 : -100}
                 icon={pinIcon(`<div class="zone-label ${cls}">${label}</div>`)}
@@ -422,18 +437,33 @@ export default function MapView({
           </>
         )}
 
+        {/* who goes where: thicker = more people */}
+        {flows
+          ?.flatMap(({ from_stand_id, to }) => to.map((tip) => ({ from_stand_id, ...tip })))
+          .sort((a, b) => b.people - a.people)
+          .slice(0, MAX_FLOWS)
+          .map(({ from_stand_id, stand_id, people }) => (
+            <Polyline
+              key={`${from_stand_id}-${stand_id}-${flowColor}`}
+              className="evac-flow"
+              positions={[from_stand_id, stand_id].map((id) => toLatLng(standSpot(standById[id])))}
+              pathOptions={{ color: flowColor, weight: Math.min(1.5 + people / 4, 6), opacity: 0.75, dashArray: '14 10', lineCap: 'round' }}
+              interactive={false}
+            />
+          ))}
+
         {grouped ? (
           <ZoneGroups groups={groups} zoneName={zoneName} />
         ) : (
           pins.map((p) => {
             const isSel = p.stand_id === selectedStandId
             const dest = isSel && isDestination
-            const cls = dest ? 'destination' : isSel ? 'selected' : named.has(p.stand_id) ? '' : 'compact'
+            const cls = dest ? 'destination' : isSel ? 'selected' : named.has(p.stand_id) ? (flows ? 'longest' : '') : 'compact'
             const name = dest ? `${p.stand.name} · ${text('map.destination')}` : p.stand.name
             return (
               <Marker
                 key={`${p.stand_id}-${p.wait_minutes}-${cls}`}
-                position={toLatLng(SIDE_PATHS[p.stand_id]?.at(-1) ?? [p.stand.x, p.stand.y])}
+                position={toLatLng(standSpot(p.stand))}
                 zIndexOffset={isSel ? 1000 : named.has(p.stand_id) ? 500 : 0}
                 icon={pinIcon(
                   `<div class="stand-pin ${cls}">` +
@@ -457,7 +487,7 @@ export default function MapView({
         )}
 
         {/* "You" = planet Nibiru */}
-        {me && (
+        {me && !zoneNotes && (
           <Marker
             ref={meMarker}
             position={mePosition}
@@ -471,7 +501,7 @@ export default function MapView({
         )}
         {evacuation && <EvacuationLayer plan={evacuation} meZone={meZone} zoneById={zoneById} toLatLng={toLatLng} t={t} navigating={!!navLine} />}
         <CenterOnYou home={me} navigating={!!navLine} previewing={previewing} />
-        <FitPreview line={previewLine} />
+        <FitPreview line={frame ? frame.map(toLatLng) : previewLine} top={frame ? 40 : undefined} />
         <SizeWatcher />
         <ZoomWatcher onZoom={setZoom} />
         <WheelPan />
@@ -486,23 +516,26 @@ export default function MapView({
         ))}
       </MapContainer>
 
-      {raining && <Rain paused={!!navLine && use3d} />}
+      {raining && !frame && <Rain paused={!!navLine && use3d} />}
 
-      {/* evacuation: navigate to your exit like "Take me there" (3D when it is loaded, else the tilted flat map) */}
+      {/* Evacuation navigation */}
       {evacPoints && !navLine && (
         <button className="evac-go" onClick={() => setEvacNav(true)}>
-          🚪 {text('evac.take_me')}
+          <Navigation size={18} />
+          <span>{text('evac.take_me')}</span>
         </button>
       )}
+
       {evacNavOn && (
         <button className="evac-go stop" onClick={() => setEvacNav(false)}>
-          ✕ {text('evac.stop')}
+          <X size={18} />
+          <span>{text('evac.stop')}</span>
         </button>
       )}
 
       {/* ⓘ legend: hidden while navigating or evacuating (the camera and the banners need the screen) */}
-      {!navLine && !evacuation && <MapLegend t={t} />}
-      {!navLine && !evacuation && (
+      {!navLine && !evacuation && !frame && <MapLegend t={t} />}
+      {!navLine && !evacuation && !frame && (
         <PlacesList stands={stands} codes={codes} queues={state?.queues} zoneName={zoneName} zoneById={zoneById} onPick={onStandClick} t={t} />
       )}
 

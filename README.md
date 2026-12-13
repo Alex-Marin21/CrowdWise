@@ -40,14 +40,27 @@ On Windows, use `backend\.venv\Scripts\` instead of `backend/.venv/bin/`.
 
 Then open http://localhost:8000/docs. Settings and tests: [backend/README.md](backend/README.md).
 
+## Two apps, one server
+
+| App | For | Local | Live |
+|---|---|---|---|
+| Phone app | visitors | http://localhost:5173 | https://crowdwise-nibiru.vercel.app |
+| Command Center (PC) | organizers | http://localhost:5173/command.html | https://crowdwise-nibiru.vercel.app/organizator |
+
+Run the frontend with `cd frontend && npm install && npm run dev`. The Command Center always needs the server; the phone app starts with mock data (see `frontend/src/api.js`).
+
+The Command Center (`frontend/src/desktop/`) shows the problems of the next hour and the best fix for each. The fixes come from `backend/command.py`: it simulates the realistic options (who can be sent where, which show can move, how to share the queues) and keeps the best one.
+
+**Publish:** `npx vercel --prod` from the repo root, on an up to date `main`. The settings are in `vercel.json`.
+
 ## Repo and team
 
 | Folder | What | Who | Status |
 |---|---|---|---|
 | `backend/` | API, routing, alerts, queues | Alex | done |
-| `prediction/` | crowd prediction | Vlad | in progress |
-| `detection/` | YOLO demo on a video | Ada | in progress |
-| `frontend/` | map, panels, RO/EN | Alexia, Maria | in progress (branch `frontend-map`) |
+| `prediction/` | crowd prediction | Vlad | done |
+| `detection/` | YOLO demo on a video | Ada | done |
+| `frontend/` | map, panels, RO/EN | Alexia, Maria | done |
 | `shared/` | API contract, zones, stands, mocks | everyone | v1.2 |
 | `nibiru/` | simulated data, official map, video links | everyone | done |
 

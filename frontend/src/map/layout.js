@@ -8,7 +8,7 @@ const isLandscape = () => window.matchMedia('(orientation: landscape) and (max-h
 export function uiInsets() {
   return isLandscape()
     ? { left: 30, top: 110, right: 30, bottom: 30 }
-    : { left: 30, top: 150, right: 30, bottom: 340 } // search bar + chips above, sheet below
+    : { left: 30, top: 150, right: 30, bottom: Math.max(340, (document.querySelector('.crowdwise-side-panel')?.offsetHeight ?? 0) + 10) } // search bar + chips above, sheet below
 }
 
 /** Middle of the free part of the map element. */

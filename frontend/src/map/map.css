@@ -68,7 +68,7 @@
 .zone-label.hidden { display: none; }
 
 /* zoomed out: hide names so the map stays readable */
-.zoomed-out .stand-pin:not(.selected):not(.destination):not(.group) .name,
+.zoomed-out .stand-pin:not(.selected):not(.destination):not(.group):not(.longest) .name,
 .zoomed-out .zone-label:not(.stage):not(.avoided) { display: none; }
 
 /* invisible tap area over a building drawn on the map */
@@ -195,6 +195,54 @@
   padding: 14px 22px; border-radius: 999px; background: #16a34a; color: #fff; font: 800 15px system-ui; white-space: nowrap;
   border: 3px solid #fff; box-shadow: 0 6px 20px rgba(22, 163, 74, .45); cursor: pointer; animation: evac-go 1.4s ease-in-out infinite;
 }
-.evac-go.stop { background: #1f1f1f; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); animation: none; padding: 10px 18px; font-size: 13px; }
-.evac-go:active { transform: scale(.96); }
-@keyframes evac-go { 50% { box-shadow: 0 6px 20px rgba(22, 163, 74, .45), 0 0 0 10px rgba(22, 163, 74, .18); } }
+/* Evacuation navigation button */
+.evac-go {
+  position: absolute;
+  right: 12px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 960;
+
+  width: min(220px, calc((100% - 36px) / 2));
+  height: 48px;
+  padding: 8px 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  background: #15803d;
+  color: white;
+
+  border: none;
+  border-radius: 16px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+.evac-go svg {
+  flex-shrink: 0;
+}
+
+.evac-go:hover {
+  background: #166534;
+}
+
+.evac-go:active {
+  transform: scale(.95);
+}
+
+.evac-go.stop {
+  background: #111827;
+}
+
+.evac-go.stop:hover {
+  background: #1f2937;
+}

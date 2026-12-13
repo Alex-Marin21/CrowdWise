@@ -86,6 +86,11 @@ def rain_effect(zone_id: str, ts, rain) -> float:
     return 1 + (f - 1) * w
 
 
+def without_rain(zone_id: str, history: list[dict], rain) -> list[dict]:
+    """The same history, as full as the zone would have been on a dry evening."""
+    return [dict(h, count=h["count"] / rain_effect(zone_id, h["timestamp"], rain)) for h in history]
+
+
 def predict_with_rain(zone_id: str, history: list[dict], minutes_ahead: int, rain=None) -> int:
     """predict() corrected with a rain forecast. rain = (start_iso, end_iso) or None (dry: same as predict)."""
     if not rain or minutes_ahead <= 0:
@@ -97,7 +102,7 @@ def predict_with_rain(zone_id: str, history: list[dict], minutes_ahead: int, rai
         # (tested on another season: better than correcting for the rain that just stopped)
         return predict(zone_id, history, minutes_ahead)
     # 1. remove the rain from the history: how full the zone would be if it were dry
-    dry_history = [dict(h, count=h["count"] / rain_effect(zone_id, h["timestamp"], rain)) for h in history]
+    dry_history = without_rain(zone_id, history, rain)
     # 2. predict as on a dry day, 3. apply the rain effect at the target time
     dry = predict(zone_id, dry_history, minutes_ahead)
     return max(int(round(dry * rain_effect(zone_id, target, rain))), 0)
