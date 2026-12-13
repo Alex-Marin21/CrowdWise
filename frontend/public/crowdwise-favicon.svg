@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124">
+  <defs>
+    <linearGradient id="planet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#ff589d"/>
+      <stop offset=".52" stop-color="#ff2d87"/>
+      <stop offset="1" stop-color="#8246f4"/>
+    </linearGradient>
+
+    <clipPath id="planet-disc">
+      <circle cx="92" cy="21" r="18"/>
+    </clipPath>
+  </defs>
+
+  <rect width="124" height="124" rx="26" fill="#0e0d16"/>
+
+  <g transform="translate(6 24) scale(.9)">
+    <path d="m3 74 16-7 13 6 13-15 13 2 11-7 7-10 5-9"
+          fill="none" stroke="white" stroke-width="4"
+          stroke-linecap="round" stroke-linejoin="round"/>
+
+    <circle cx="58" cy="60" r="8" fill="none" stroke="white" stroke-width="2"/>
+    <circle cx="58" cy="60" r="4.3" fill="white"/>
+
+    <circle cx="69" cy="53" r="4" fill="#3094ff"/>
+    <circle cx="76" cy="43" r="4" fill="#7b52ff"/>
+
+    <circle cx="92" cy="21" r="18" fill="url(#planet)"/>
+
+    <g clip-path="url(#planet-disc)" fill="none" stroke="#ffc2e4" stroke-linecap="round">
+      <path d="M75 11c8 2 14 2 26-2M73 21c7-3 15 1 24-2m-15 10c6 2 17 2 28-2m-37 9c8-1 16 0 25-2"
+            stroke-width="4" opacity=".47"/>
+    </g>
+  </g>
+</svg>
