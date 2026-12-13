@@ -45,8 +45,34 @@ except Exception as e:                               # missing file, other sklea
 MAX_DENSITY = 1.25                                   # a zone can be packed a bit over capacity, not more
 
 
+_ready = {}                                          # model answers computed by prefetch()
+
+
+def _key(zone_id, now, lags, h):
+    return zone_id, now, tuple(lags.values()), h
+
+
+def prefetch(items: list[tuple[str, list[dict]]]) -> None:
+    """Optional, only for speed: ask the model once for many zones, [(zone_id, history), ...].
+    predict() gives the same numbers without it, but one model call per zone (about 20 ms each)."""
+    if not MODEL_OK:
+        return
+    if len(_ready) > 5000:
+        _ready.clear()
+    rows = [(z, *lag_densities(history, _ctx.capacity[z])) for z, history in items]
+    for h, model in _models.items():
+        todo = [r for r in rows if _key(*r, h) not in _ready]
+        if todo:
+            feats = [finish({**lags, **_ctx.context_features(z, now, h)}) for z, now, lags in todo]
+            x = pd.DataFrame([[f[c] for c in _features] for f in feats], columns=_features, dtype=float)
+            _ready.update({_key(*r, h): float(d) for r, d in zip(todo, model.predict(x))})
+
+
 def _density(zone_id, now, lags, h):
     """Predicted density at now + h for a trained horizon h."""
+    d = _ready.get(_key(zone_id, now, lags, h))
+    if d is not None:
+        return min(max(d, 0.0), MAX_DENSITY)
     row = finish({**lags, **_ctx.context_features(zone_id, now, h)})
     if MODEL_OK and h in _models:
         x = pd.DataFrame([[row[c] for c in _features]], columns=_features, dtype=float)

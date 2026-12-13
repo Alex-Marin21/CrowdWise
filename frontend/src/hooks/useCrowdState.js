@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { getState } from '../api.js'
 
 // Polls GET /api/state every 2 s and right away when minutesAhead changes.
+// `reload`: change it to ask again right away (the demo panel moved the clock).
 // On error it keeps the last good state and sets offline = true.
-export function useCrowdState(minutesAhead) {
+export function useCrowdState(minutesAhead, reload = 0) {
   const [state, setState] = useState(null)
   const [offline, setOffline] = useState(false)
 
@@ -26,7 +27,7 @@ export function useCrowdState(minutesAhead) {
       alive = false
       clearInterval(id)
     }
-  }, [minutesAhead])
+  }, [minutesAhead, reload])
 
   return { state, offline }
 }

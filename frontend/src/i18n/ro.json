@@ -197,5 +197,22 @@
   "whatif.gate_note": "Toată lumea ar folosi {gate}.",
   "whatif.note": "Simulare. După un concert mutat, următoarele de pe aceeași scenă așteaptă să se termine.",
   "whatif.everyone": "· toți ies pe aici",
-  "whatif.sim": "Simulare."
+  "whatif.sim": "Simulare.",
+  "demo.title": "Panou demo",
+  "demo.now": "Acum e {time} în aplicație",
+  "demo.raining": "plouă",
+  "demo.jump": "Sari la ora",
+  "demo.go": "Sari",
+  "demo.at_2205": "înainte de Ozuna",
+  "demo.at_2320": "înainte de DJ Snake",
+  "demo.at_0030": "cozi mari",
+  "demo.at_0240": "lumea pleacă",
+  "demo.rain": "Ploaia",
+  "demo.rain_auto": "Automat",
+  "demo.rain_now": "Plouă acum",
+  "demo.rain_off": "Fără ploaie",
+  "demo.incident": "Pornește incidentul",
+  "demo.reset": "Înapoi la normal",
+  "demo.note": "Se schimbă doar pe acest dispozitiv. Ploaia pornită de aici ține 4 minute.",
+  "demo.mock": "Fără server: ora și ploaia nu se pot schimba."
 }

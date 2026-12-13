@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from http import HTTPStatus
 
 import networkx as nx
-from fastapi import FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -11,7 +11,21 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import crowd, replay, routing
 
-app = FastAPI(title="CrowdWise AI")
+
+async def demo_panel(demo_offset: int = Query(0, ge=-10**9, le=10**9), demo_rain: str | None = None):
+    """The hidden demo panel moves the clock and the rain, only for the phone that sends these.
+    async: so the endpoint, which runs in a worker thread, gets a copy of these values."""
+    if demo_rain not in (None, "off"):
+        try:
+            if datetime.fromisoformat(demo_rain).tzinfo:
+                raise ValueError
+        except ValueError:
+            raise ApiError(400, "invalid_demo", "demo_rain must be 'off' or a local time like 2026-07-17T23:20:00")
+    replay.demo_offset.set(demo_offset)
+    crowd.demo_rain.set(demo_rain)
+
+
+app = FastAPI(title="CrowdWise AI", dependencies=[Depends(demo_panel)])
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -37,6 +51,8 @@ def on_validation_error(request: Request, e: RequestValidationError):
         return invalid_minutes_ahead()
     if first["loc"][-1] in ("rain_start", "rain_end"):
         return invalid_rain()
+    if first["loc"][-1] == "demo_offset":
+        return error(400, "invalid_demo", "demo_offset must be a number of seconds")
     return error(400, "missing_parameter", f"Missing parameter '{first['loc'][-1]}'")
 
 
@@ -124,6 +140,22 @@ def balance():
 
     now = replay.clock.now()
     return {"time": now.isoformat(), **spread(density_in(now, 0))}
+
+
+@app.get("/api/command")
+def command_center():
+    """Desktop Command Center: the problems of the next hour and the best fix found for each (command.py)."""
+    from . import command  # here, like balance.py: the server starts without it
+
+    return command.report(replay.clock.now())
+
+
+@app.get("/api/command/timeline")
+def command_timeline():
+    """People per zone since opening time and the predictions, for the charts of the Command Center."""
+    from . import command
+
+    return command.timeline(replay.clock.now())
 
 
 def whatif_time(at: datetime | None) -> datetime:

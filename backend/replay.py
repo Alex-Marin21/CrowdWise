@@ -2,11 +2,16 @@
 import csv
 import os
 import time
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STEP = timedelta(minutes=5)
+
+# Hidden demo panel: simulated seconds added to the clock, only for the request that asks for it.
+# Not a shared setting: on Vercel every copy of the server has its own memory, and other visitors must not jump.
+demo_offset: ContextVar[int] = ContextVar("demo_offset", default=0)
 
 
 def load_history() -> dict[datetime, dict[str, int]]:
@@ -44,10 +49,11 @@ class ReplayClock:
         self.start = start
         self.speed = speed
         self.window = (end - start).total_seconds()
-        self.started = time.monotonic()
+        # On Vercel several copies of the server run at once: they count from the same moment, so they show the same hour
+        self.started = 0 if os.getenv("VERCEL") else time.time()
 
     def now(self) -> datetime:
-        elapsed = (time.monotonic() - self.started) * self.speed
+        elapsed = (time.time() - self.started) * self.speed + demo_offset.get()
         return (self.start + timedelta(seconds=elapsed % self.window)).replace(microsecond=0)
 
 

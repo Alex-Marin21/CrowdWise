@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import time
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from threading import Lock
@@ -13,22 +14,27 @@ from . import replay
 log = logging.getLogger("uvicorn.error")
 
 try:
-    from prediction.predict import predict
+    from prediction.predict import predict, prefetch
 except Exception as e:  # a broken prediction module must not stop the server
     log.warning("prediction.predict not available, using flat predictions: %s", e)
-    predict = None
+    predict = prefetch = None
 
 try:
-    from prediction.weather import RAMP_MIN, predict_with_rain, rain_effect, rain_window_from_csv
+    from prediction.weather import RAMP_MIN, predict_with_rain, rain_effect, rain_window_from_csv, without_rain
 except Exception as e:
     log.warning("prediction.weather not available, rain forecasts are ignored: %s", e)
-    predict_with_rain = rain_effect = rain_window_from_csv = None
+    predict_with_rain = rain_effect = rain_window_from_csv = without_rain = None
 
 Rain = tuple[str, str]  # (start, end) of the forecast rain, local ISO strings
 
 # Invented showers for the demo, on every evening that is dry in history.csv ("" = none).
 # One every 110 min = every 11 real minutes at REPLAY_SPEED 10, so the jury sees one.
 DEMO_RAIN = os.getenv("DEMO_RAIN", "21:20-22:00,23:10-23:50,01:00-01:40,02:50-03:30")
+
+# Hidden demo panel, only for the request that asks for it (see replay.demo_offset):
+# "off" = no showers, an ISO time = one shower from then, None = the DEMO_RAIN showers.
+demo_rain: ContextVar[str | None] = ContextVar("demo_rain", default=None)
+DEMO_RAIN_MINUTES = 40
 
 ZONES = json.loads((replay.ROOT / "shared" / "zones.json").read_text(encoding="utf-8"))["zones"]
 ZONE_IDS = {z["id"] for z in ZONES}
@@ -96,13 +102,15 @@ def predict_zone(zone_id: str, history: list[dict], minutes_ahead: int, rain: Ra
 def predict_all(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, int]]:
     steps = [replay.floor_step(now) - i * replay.STEP for i in range(12, -1, -1)]  # last 60 min
     past = [(t, counts) for t in steps if (counts := counts_at(t))]
-    result = {m: {} for m in MINUTES_AHEAD if m > 0}
-    for zone in ZONES:
-        zid = zone["id"]
-        history = [{"timestamp": t.isoformat(), "count": counts[zid]} for t, counts in past]
-        for m in result:
-            result[m][zid] = predict_zone(zid, history, m, rain)
-    return result
+    histories = {z["id"]: [{"timestamp": t.isoformat(), "count": counts[z["id"]]} for t, counts in past] for z in ZONES}
+    try:  # only faster: one question to the model instead of 51
+        prefetch(list(histories.items()))
+        if rain:
+            prefetch([(zid, without_rain(zid, history, rain)) for zid, history in histories.items()])
+    except Exception:
+        log.exception("prefetch() failed, predicting zone by zone")
+    return {m: {zid: predict_zone(zid, history, m, rain) for zid, history in histories.items()}
+            for m in MINUTES_AHEAD if m > 0}
 
 
 def festival_day(t: datetime) -> date:
@@ -121,19 +129,29 @@ def demo_showers(day: date) -> list[Rain]:
     return [tuple(at(clock) for clock in shower.split("-")) for shower in DEMO_RAIN.split(",")]
 
 
+def showers_of(day: date) -> tuple[Rain, ...]:
+    """demo_showers(), or what the demo panel asked for."""
+    start = demo_rain.get()
+    if start is None:
+        return tuple(demo_showers(day))
+    if start == "off" or festival_day(datetime.fromisoformat(start)) != day:
+        return ()
+    return ((start, (datetime.fromisoformat(start) + timedelta(minutes=DEMO_RAIN_MINUTES)).isoformat()),)
+
+
 def rain_forecast(now: datetime) -> Rain | None:
     """The rain of this evening, now or next: the `rain` column of history.csv, or the demo showers."""
     if rain_window_from_csv is None:
         return None
     day = festival_day(now)
-    showers = demo_showers(day) or [rain_window_from_csv(day.isoformat())]
+    showers = showers_of(day) or [rain_window_from_csv(day.isoformat())]
     return next((r for r in showers if r and now < datetime.fromisoformat(r[1])), None)
 
 
-@lru_cache(maxsize=64)
-def _counts_at_step(t: datetime) -> dict[str, int] | None:
+@lru_cache(maxsize=256)
+def _counts_at_step(t: datetime, showers: tuple[Rain, ...]) -> dict[str, int] | None:
     counts = replay.counts_at(t)
-    for start, end in demo_showers(festival_day(t)) if counts else []:
+    for start, end in showers if counts else []:
         if datetime.fromisoformat(start) < t < datetime.fromisoformat(end) + timedelta(minutes=RAMP_MIN):
             return {z: round(n * rain_effect(z, t, (start, end))) for z, n in counts.items()}
     return counts
@@ -141,14 +159,15 @@ def _counts_at_step(t: datetime) -> dict[str, int] | None:
 
 def counts_at(t: datetime) -> dict[str, int] | None:
     """People per zone at t. history.csv does not know about the demo showers: move the people here."""
-    return _counts_at_step(replay.floor_step(t))
+    t = replay.floor_step(t)
+    return _counts_at_step(t, showers_of(festival_day(t)))
 
 
 def is_raining(t: datetime, rain: Rain | None) -> bool:
     return rain is not None and datetime.fromisoformat(rain[0]) <= t < datetime.fromisoformat(rain[1])
 
 
-_cache: dict[Rain | None, tuple[float, dict[int, dict[str, int]]]] = {}
+_cache: dict[tuple, tuple[float, dict[int, dict[str, int]]]] = {}
 _cache_lock = Lock()
 
 
@@ -158,17 +177,18 @@ def predictions(now: datetime, rain: Rain | None = None) -> dict[int, dict[str, 
     def fresh(entry):
         return entry is not None and time.monotonic() - entry[0] < PREDICTION_TTL
 
-    entry = _cache.get(rain)
+    key = (rain, replay.demo_offset.get(), demo_rain.get())
+    entry = _cache.get(key)
     if fresh(entry):
         return entry[1]
     if not _cache_lock.acquire(blocking=entry is None):
         return entry[1]
     try:
-        entry = _cache.get(rain)
+        entry = _cache.get(key)
         if not fresh(entry):
-            if rain not in _cache and len(_cache) >= 4:  # forecasts come from the URL: do not keep them all
+            if key not in _cache and len(_cache) >= 12:  # these come from the URL: do not keep them all
                 _cache.clear()
-            entry = _cache[rain] = (time.monotonic(), predict_all(now, rain))
+            entry = _cache[key] = (time.monotonic(), predict_all(now, rain))
         return entry[1]
     finally:
         _cache_lock.release()
