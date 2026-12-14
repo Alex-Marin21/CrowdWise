@@ -183,7 +183,7 @@ backend/.venv/bin/python -m pytest backend prediction
 
 | | Worked on |
 |---|---|
-| **Alex** | Team lead, backend, integration, Command Center |
+| **Alex** | Idea, backend, integration, Command Center |
 | **Vlad** | Prediction, evacuation, decision engine |
 | **Ada** | People detection on video |
 | **Alexia** | Map and navigation |
